@@ -503,6 +503,9 @@ Variables
 .. doxygenvariable:: KNIT_RESOURCE_PREFIX
    :project: knit
 
+.. doxygenvariable:: KNIT_SCRIPT_DIR
+   :project: knit
+
 .. doxygenvariable:: KNIT_SCRIPT_NAME
    :project: knit
 

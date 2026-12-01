@@ -465,6 +465,7 @@
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#step-8-when-the-grid-explodes-bayesian-optimization">Step 8 — When the grid explodes: Bayesian optimization</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#step-9-state-the-finding">Step 9 — State the finding</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-complete-experiment-part-iii">The complete experiment (Part III)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#appendix-setups-for-real-machines">Appendix: setups for real machines</a></li>
 </ul>
             </nav>
         </div>
@@ -1320,10 +1321,86 @@ average.</p>
 <span class="go">command:    submit --setup cnnenv -- train --data cifar --num-blocks @domain ...</span>
 </pre></div>
 </div>
-<p>That gives the best <em>score</em>, but we asked a question about an <em>architecture</em>.
-Every <code class="docutils literal notranslate"><span class="pre">train</span></code> run recorded its parameters and accuracy in the <code class="docutils literal notranslate"><span class="pre">train</span></code> table
-(as in Part I), so a one-line query returns the winning configuration — the best
-of everything we tried, grid and campaign alike:</p>
+<p><code class="docutils literal notranslate"><span class="pre">ax</span> <span class="pre">show</span></code> stops at the campaign’s best <em>score</em>. To see which architectures ran
+and how they compare, the experiment ships an <code class="docutils literal notranslate"><span class="pre">inspect</span></code> command, to answer the common
+“rank the runs” question. It uses a <code class="docutils literal notranslate"><span class="pre">knit</span> <span class="pre">query</span> <span class="pre">graph</span></code> Cypher query to rank one
+group’s runs — a sweep group like <code class="docutils literal notranslate"><span class="pre">grid</span></code> or a campaign name like <code class="docutils literal notranslate"><span class="pre">tune</span></code> —
+by validation accuracy, each with its parameters:</p>
+<div class="sd-tab-set docutils">
+<input checked="checked" id="sd-tab-item-12" name="sd-tab-set-6" type="radio">
+<label aria-controls="sd-tab-item-12-content" class="sd-tab-label" data-sync-group="tab" data-sync-id="knit-short" for="sd-tab-item-12">
+Shorthand</label><div class="sd-tab-content docutils" id="sd-tab-item-12-content">
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nd">@command</span><span class="w"> </span><span class="s2">"inspect"</span><span class="w"> </span><span class="s2">"Rank a group's training runs by validation accuracy."</span>
+<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"group:string"</span><span class="w"> </span><span class="s2">"tune"</span><span class="w"> </span><span class="s2">"Sweep group or campaign name to rank (e.g. grid, tune)."</span>
+_inspect_cmd<span class="o">()</span><span class="w"> </span><span class="o">{</span>
+<span class="w">    </span><span class="nb">local</span><span class="w"> </span>group
+<span class="w">    </span><span class="nv">group</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span><span class="nb">knit_get_parameter</span><span class="w"> </span>group<span class="w"> </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="s2">"</span>
+<span class="w">    </span><span class="nb">knit</span><span class="w"> </span>query<span class="w"> </span>graph<span class="w"> </span>--format<span class="w"> </span>column<span class="w"> </span>--header<span class="w"> </span>--exec<span class="w"> </span><span class="s2">"</span>
+<span class="s2">        MATCH (j:jobs)-[c:call]-&gt;(t:train)</span>
+<span class="s2">        WHERE j.\`group\` = '</span><span class="si">${</span><span class="nv">group</span><span class="si">}</span><span class="s2">'</span>
+<span class="s2">        RETURN t.num_blocks   AS nb,</span>
+<span class="s2">               t.kernel_size   AS ks,</span>
+<span class="s2">               t.base_channels AS bc,</span>
+<span class="s2">               t.batch_size    AS bs,</span>
+<span class="s2">               t.activation    AS act,</span>
+<span class="s2">               round(t.lr, 4)  AS lr,</span>
+<span class="s2">               t.val_accuracy  AS acc,</span>
+<span class="s2">               round(c.end_time - c.start_time, 1) AS secs</span>
+<span class="s2">        ORDER BY t.val_accuracy DESC"</span>
+<span class="o">}</span>
+<span class="nd">@done</span>
+</pre></div>
+</div>
+</div>
+<input id="sd-tab-item-13" name="sd-tab-set-6" type="radio">
+<label aria-controls="sd-tab-item-13-content" class="sd-tab-label" data-sync-group="tab" data-sync-id="knit-long" for="sd-tab-item-13">
+Long form</label><div class="sd-tab-content docutils" id="sd-tab-item-13-content">
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">knit_register</span><span class="w"> </span><span class="s2">"inspect"</span><span class="w"> </span>_inspect_cmd<span class="w"> </span><span class="s2">"Rank a group's training runs by validation accuracy."</span>
+<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"group:string"</span><span class="w"> </span><span class="s2">"tune"</span><span class="w"> </span><span class="s2">"Sweep group or campaign name to rank (e.g. grid, tune)."</span>
+_inspect_cmd<span class="o">()</span><span class="w"> </span><span class="o">{</span>
+<span class="w">    </span><span class="nb">local</span><span class="w"> </span>group
+<span class="w">    </span><span class="nv">group</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span><span class="nb">knit_get_parameter</span><span class="w"> </span>group<span class="w"> </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="s2">"</span>
+<span class="w">    </span><span class="nb">knit</span><span class="w"> </span>query<span class="w"> </span>graph<span class="w"> </span>--format<span class="w"> </span>column<span class="w"> </span>--header<span class="w"> </span>--exec<span class="w"> </span><span class="s2">"</span>
+<span class="s2">        MATCH (j:jobs)-[c:call]-&gt;(t:train)</span>
+<span class="s2">        WHERE j.\`group\` = '</span><span class="si">${</span><span class="nv">group</span><span class="si">}</span><span class="s2">'</span>
+<span class="s2">        RETURN t.num_blocks   AS nb,</span>
+<span class="s2">               t.kernel_size   AS ks,</span>
+<span class="s2">               t.base_channels AS bc,</span>
+<span class="s2">               t.batch_size    AS bs,</span>
+<span class="s2">               t.activation    AS act,</span>
+<span class="s2">               round(t.lr, 4)  AS lr,</span>
+<span class="s2">               t.val_accuracy  AS acc,</span>
+<span class="s2">               round(c.end_time - c.start_time, 1) AS secs</span>
+<span class="s2">        ORDER BY t.val_accuracy DESC"</span>
+<span class="o">}</span>
+<span class="nb">knit_done</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>./exp.sh<span class="w"> </span>inspect<span class="w"> </span>--group<span class="w"> </span>tune
+<span class="go">nb  ks  bc  bs   act   lr      acc   secs</span>
+<span class="go">--  --  --  ---  ----  ------  ----  -----</span>
+<span class="go">4   3   64  128  gelu  0.0123  78.4  512.3</span>
+<span class="go">3   5   64  128  relu  0.0098  77.1  498.7</span>
+<span class="go">...</span>
+</pre></div>
+</div>
+<p>The query behind it shows how Knit’s provenance ties the pieces together. Each
+<code class="docutils literal notranslate"><span class="pre">train</span></code> run records its parameters and <code class="docutils literal notranslate"><span class="pre">val_accuracy</span></code> on its own <code class="docutils literal notranslate"><span class="pre">train</span></code>
+row, but the <code class="docutils literal notranslate"><span class="pre">--group</span></code> label lives on the <code class="docutils literal notranslate"><span class="pre">jobs</span></code> row of the <code class="docutils literal notranslate"><span class="pre">submit</span></code> that
+launched the run — a different row. Knit draws a <code class="docutils literal notranslate"><span class="pre">call</span></code> edge from that
+<code class="docutils literal notranslate"><span class="pre">jobs</span></code> row to the <code class="docutils literal notranslate"><span class="pre">train</span></code> body it invoked, so instead of a hand-written JOIN
+the Cypher pattern <code class="docutils literal notranslate"><span class="pre">(j:jobs)-[c:call]-&gt;(t:train)</span></code> <em>is</em> the join: match the path,
+filter the <code class="docutils literal notranslate"><span class="pre">jobs</span></code> row by <code class="docutils literal notranslate"><span class="pre">group</span></code>, and return the <code class="docutils literal notranslate"><span class="pre">train</span></code> row’s columns
+ranked by accuracy. (<code class="docutils literal notranslate"><span class="pre">group</span></code> is a SQL keyword, so the Cypher backtick-quotes
+it.) Binding the edge as <code class="docutils literal notranslate"><span class="pre">c</span></code> makes the graph query as expressive as SQL for
+<em>computed</em> columns: <code class="docutils literal notranslate"><span class="pre">round(t.lr,</span> <span class="pre">4)</span></code> tidies the learning rate, and the <code class="docutils literal notranslate"><span class="pre">call</span></code>
+edge carries the call’s start and end times, so <code class="docutils literal notranslate"><span class="pre">round(c.end_time</span> <span class="pre">-</span>
+<span class="pre">c.start_time,</span> <span class="pre">1)</span></code> reports each run’s wall-time in seconds alongside its score.</p>
+<p><code class="docutils literal notranslate"><span class="pre">inspect</span></code> ranks within one group. To pick the single best across <em>everything</em>
+tried — grid and campaign alike — a one-line query over the whole <code class="docutils literal notranslate"><span class="pre">train</span></code>
+table does it (every run recorded its parameters there, as in Part I):</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>./exp.sh<span class="w"> </span>query<span class="w"> </span>sql<span class="w"> </span>--format<span class="w"> </span>column<span class="w"> </span>--header<span class="w"> </span>--exec<span class="w"> </span><span class="s2">"</span>
 <span class="go">    SELECT num_blocks, base_channels, kernel_size, activation, residual,</span>
 <span class="go">           round(lr, 4) AS lr, batch_size, val_accuracy</span>
@@ -1358,23 +1435,27 @@ Bayesian search</em> recipe in the Stitch Guide covers it.</p>
 </section>
 <section id="the-complete-experiment-part-iii">
 <h2>The complete experiment (Part III)<a class="headerlink" href="#the-complete-experiment-part-iii" title="Link to this heading">#</a></h2>
-<p>Here is the whole experiment in one file — the setup, the resource, the
-eight-parameter <code class="docutils literal notranslate"><span class="pre">train</span></code> job and the <code class="docutils literal notranslate"><span class="pre">cifar-cnn-train</span></code> app it launches through
-<code class="docutils literal notranslate"><span class="pre">knit</span> <span class="pre">run</span></code>, and the two pilots (<code class="docutils literal notranslate"><span class="pre">sweep-pilot</span></code> for the grid, <code class="docutils literal notranslate"><span class="pre">tune-pilot</span></code>
-for the campaign). Save it as <code class="docutils literal notranslate"><span class="pre">exp.sh</span></code> next to a copy of <code class="docutils literal notranslate"><span class="pre">knit.sh</span></code>:</p>
+<p>Here is the whole experiment in one file — the three accelerator-matched
+<code class="docutils literal notranslate"><span class="pre">cnnenv</span></code> setups, the resource, the eight-parameter <code class="docutils literal notranslate"><span class="pre">train</span></code> job and the
+<code class="docutils literal notranslate"><span class="pre">cifar-cnn-train</span></code> app it launches through <code class="docutils literal notranslate"><span class="pre">knit</span> <span class="pre">run</span></code>, and the two pilots
+(<code class="docutils literal notranslate"><span class="pre">sweep-pilot</span></code> for the grid, <code class="docutils literal notranslate"><span class="pre">tune-pilot</span></code> for the campaign). Save it as
+<code class="docutils literal notranslate"><span class="pre">exp.sh</span></code> next to a copy of <code class="docutils literal notranslate"><span class="pre">knit.sh</span></code>:</p>
 <div class="sd-tab-set docutils">
-<input checked="checked" id="sd-tab-item-12" name="sd-tab-set-6" type="radio">
-<label aria-controls="sd-tab-item-12-content" class="sd-tab-label" data-sync-group="tab" data-sync-id="knit-short" for="sd-tab-item-12">
-Shorthand</label><div class="sd-tab-content docutils" id="sd-tab-item-12-content">
+<input checked="checked" id="sd-tab-item-14" name="sd-tab-set-7" type="radio">
+<label aria-controls="sd-tab-item-14-content" class="sd-tab-label" data-sync-group="tab" data-sync-id="knit-short" for="sd-tab-item-14">
+Shorthand</label><div class="sd-tab-content docutils" id="sd-tab-item-14-content">
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="ch">#!/bin/bash</span>
 
 <span class="c1"># doc-check: source-only</span>
 <span class="c1">#</span>
-<span class="c1"># The complete Part III experiment in one file: a uv-backed setup that installs</span>
-<span class="c1"># the cifar-cnn classifier, a cifar resource, the train job with its full</span>
-<span class="c1"># eight-parameter search space, and the two pilot jobs --- sweep-pilot (drains a</span>
-<span class="c1"># prepared grid, resumable) and tune-pilot (runs an ax campaign). This is the</span>
-<span class="c1"># final state of the experiment built up over Steps 1--8.</span>
+<span class="c1"># The complete Part III experiment in one file: three accelerator-matched uv</span>
+<span class="c1"># setups that install the cifar-cnn classifier (all providing the role</span>
+<span class="c1"># "cnnenv"), a cifar resource, the train job with its full eight-parameter</span>
+<span class="c1"># search space and a honored-or-fail --device input, the cifar-cnn-train app it</span>
+<span class="c1"># launches through `knit run`, the two pilot jobs --- sweep-pilot (drains a</span>
+<span class="c1"># prepared grid, resumable) and tune-pilot (runs an ax campaign) --- and an</span>
+<span class="c1"># inspect command that ranks a group's runs by accuracy. This is the final state</span>
+<span class="c1"># of the experiment built up over Steps 1--9.</span>
 <span class="c1">#</span>
 <span class="c1"># Source-only: training needs uv, the dataset, and real compute, pilots need a</span>
 <span class="c1"># scheduler, and "ax optimize" drives a real Ax environment, none of which run in</span>
@@ -1385,55 +1466,145 @@ Shorthand</label><div class="sd-tab-content docutils" id="sd-tab-item-12-content
 <span class="nb">source</span><span class="w"> </span>knit.sh
 
 <span class="c1"># uv and ax ship as plugins. Importing uv adds the uv environment manager the</span>
-<span class="c1"># setup uses; importing ax adds the `ax` optimizer commands (ax imports uv too).</span>
+<span class="c1"># setups use; importing ax adds the `ax` optimizer commands (ax imports uv too).</span>
 <span class="nb">knit_import</span><span class="w"> </span>uv
 <span class="nb">knit_import</span><span class="w"> </span>ax
 
 <span class="nb">knit_set_program_description</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="s2">"Tune a CNN image classifier on CIFAR-10 with a sweep and Bayesian optimization."</span>
 
-<span class="c1"># --- Setup ------------------------------------------------------------------</span>
-<span class="c1"># A uv environment with the cifar-cnn classifier installed from its git repo. Its</span>
-<span class="c1"># one-line body pins TMPDIR to /tmp so PyTorch's DataLoader worker sockets stay</span>
-<span class="c1"># within the 108-byte AF_UNIX path limit (a long cluster TMPDIR overflows it).</span>
-<span class="nd">@setup</span><span class="w"> </span><span class="s2">"cnnenv"</span><span class="w"> </span><span class="s2">"A uv environment with the cifar-cnn classifier installed."</span>
-<span class="nd">@with_uv_specs</span><span class="w"> </span><span class="s2">"cifar-cnn @ git+https://github.com/knit-sh/image-classifier-example.git@v1.0.0"</span>
-_cnnenv_setup<span class="o">()</span><span class="w"> </span><span class="o">{</span><span class="w"> </span><span class="nb">knit_setup_env_set</span><span class="w"> </span>TMPDIR<span class="w"> </span>/tmp<span class="p">;</span><span class="w"> </span><span class="o">}</span>
+<span class="c1"># --- Setups -----------------------------------------------------------------</span>
+<span class="c1"># cnnenv is a Python environment with cifar-cnn installed and a PyTorch build</span>
+<span class="c1"># matched to the machine's accelerator. Only where PyTorch comes from differs</span>
+<span class="c1"># between machines, so that difference is expressed as THREE declarative uv</span>
+<span class="c1"># setups that all provide the same ROLE "cnnenv". The train job requires the</span>
+<span class="c1"># role, not a named setup, so whichever one a site builds satisfies it. Each pins</span>
+<span class="c1"># TMPDIR to the node-local /tmp so PyTorch DataLoader worker sockets stay within</span>
+<span class="c1"># the 108-byte AF_UNIX path limit (a long cluster TMPDIR overflows it);</span>
+<span class="c1"># knit_setup_env_set writes it into the setup's .activate.sh.</span>
+<span class="c1">#</span>
+<span class="c1"># cnnenv-cpu / cnnenv-cuda are HERMETIC: @with_uv_env takes an inline pyproject</span>
+<span class="c1"># that pins torch+torchvision to the matching PyTorch wheel index</span>
+<span class="c1"># (download.pytorch.org/whl/&lt;cpu|cu121&gt;) via [tool.uv.index], and uv resolves the</span>
+<span class="c1"># whole stack on a managed Python --- reproducible on any machine. cifar-cnn</span>
+<span class="c1"># comes from its git repository pinned to the immutable tag @v1.0.0.</span>
+<span class="c1"># START setup-cpu</span>
+<span class="nd">@setup</span><span class="w"> </span><span class="s2">"cnnenv-cpu"</span><span class="w"> </span><span class="s2">"cifar-cnn in a hermetic uv env with CPU PyTorch (wheel index)."</span>
+<span class="nd">@with_uv_env</span><span class="w"> </span><span class="s">&lt;&lt;'TOML'</span>
+<span class="s">[project]</span>
+<span class="s">name = "cnnenv"</span>
+<span class="s">version = "0.0.0"</span>
+<span class="s">requires-python = "&gt;=3.11"</span>
+<span class="s">dependencies = [</span>
+<span class="s">    "torch",</span>
+<span class="s">    "torchvision",</span>
+<span class="s">    "pillow",</span>
+<span class="s">    "cifar-cnn @ git+https://github.com/knit-sh/image-classifier-example.git@v1.0.0",</span>
+<span class="s">]</span>
+
+<span class="s">[tool.uv.sources]</span>
+<span class="s">torch = { index = "pytorch" }</span>
+<span class="s">torchvision = { index = "pytorch" }</span>
+
+<span class="s">[[tool.uv.index]]</span>
+<span class="s">name = "pytorch"</span>
+<span class="s">url = "https://download.pytorch.org/whl/cpu"</span>
+<span class="s">explicit = true</span>
+<span class="s">TOML</span>
+<span class="nd">@provides_setup_role</span><span class="w"> </span><span class="s2">"cnnenv"</span>
+_cnnenv_cpu_setup<span class="o">()</span><span class="w"> </span><span class="o">{</span><span class="w"> </span><span class="nb">knit_setup_env_set</span><span class="w"> </span>TMPDIR<span class="w"> </span>/tmp<span class="p">;</span><span class="w"> </span><span class="o">}</span>
+<span class="nd">@done</span>
+<span class="c1"># END setup-cpu</span>
+
+<span class="c1"># cnnenv-cuda is the NVIDIA twin of cnnenv-cpu: the same hermetic pyproject with</span>
+<span class="c1"># the CUDA wheel index (cu121) in place of cpu.</span>
+<span class="nd">@setup</span><span class="w"> </span><span class="s2">"cnnenv-cuda"</span><span class="w"> </span><span class="s2">"cifar-cnn in a hermetic uv env with CUDA PyTorch (wheel index)."</span>
+<span class="nd">@with_uv_env</span><span class="w"> </span><span class="s">&lt;&lt;'TOML'</span>
+<span class="s">[project]</span>
+<span class="s">name = "cnnenv"</span>
+<span class="s">version = "0.0.0"</span>
+<span class="s">requires-python = "&gt;=3.11"</span>
+<span class="s">dependencies = [</span>
+<span class="s">    "torch",</span>
+<span class="s">    "torchvision",</span>
+<span class="s">    "pillow",</span>
+<span class="s">    "cifar-cnn @ git+https://github.com/knit-sh/image-classifier-example.git@v1.0.0",</span>
+<span class="s">]</span>
+
+<span class="s">[tool.uv.sources]</span>
+<span class="s">torch = { index = "pytorch" }</span>
+<span class="s">torchvision = { index = "pytorch" }</span>
+
+<span class="s">[[tool.uv.index]]</span>
+<span class="s">name = "pytorch"</span>
+<span class="s">url = "https://download.pytorch.org/whl/cu121"</span>
+<span class="s">explicit = true</span>
+<span class="s">TOML</span>
+<span class="nd">@provides_setup_role</span><span class="w"> </span><span class="s2">"cnnenv"</span>
+_cnnenv_cuda_setup<span class="o">()</span><span class="w"> </span><span class="o">{</span><span class="w"> </span><span class="nb">knit_setup_env_set</span><span class="w"> </span>TMPDIR<span class="w"> </span>/tmp<span class="p">;</span><span class="w"> </span><span class="o">}</span>
 <span class="nd">@done</span>
 
+<span class="c1"># cnnenv-xpu (Aurora) is LAYERED: torch+torchvision+XPU come from the site</span>
+<span class="c1"># `frameworks` module (loaded by the machine profile). @with_uv_layered builds</span>
+<span class="c1"># the venv --system-site-packages on that module's Python, and @with_uv_no_deps</span>
+<span class="c1"># installs cifar-cnn without pulling a PyPI torch over the module's XPU build.</span>
+<span class="c1"># START setup-xpu</span>
+<span class="nd">@setup</span><span class="w"> </span><span class="s2">"cnnenv-xpu"</span><span class="w"> </span><span class="s2">"cifar-cnn layered on the Aurora frameworks module (Intel XPU)."</span>
+<span class="nd">@with_uv_specs</span><span class="w"> </span><span class="s2">"cifar-cnn @ git+https://github.com/knit-sh/image-classifier-example.git@v1.0.0"</span>
+<span class="nd">@with_uv_layered</span>
+<span class="nd">@with_uv_no_deps</span>
+<span class="nd">@provides_setup_role</span><span class="w"> </span><span class="s2">"cnnenv"</span>
+_cnnenv_xpu_setup<span class="o">()</span><span class="w"> </span><span class="o">{</span><span class="w"> </span><span class="nb">knit_setup_env_set</span><span class="w"> </span>TMPDIR<span class="w"> </span>/tmp<span class="p">;</span><span class="w"> </span><span class="o">}</span>
+<span class="nd">@done</span>
+<span class="c1"># END setup-xpu</span>
+
 <span class="c1"># --- Resource ---------------------------------------------------------------</span>
-<span class="c1"># The CIFAR-10 dataset, downloaded and unpacked by `knit fetch`.</span>
-<span class="nd">@resource</span><span class="w"> </span><span class="s2">"cifar"</span><span class="w"> </span><span class="s2">"The CIFAR-10 dataset, downloaded and unpacked."</span>
+<span class="c1"># A CIFAR dataset, downloaded and unpacked by `knit fetch`. The default URL is</span>
+<span class="c1"># CIFAR-10; override it to fetch CIFAR-100 as a second instance.</span>
+<span class="nd">@resource</span><span class="w"> </span><span class="s2">"cifar"</span><span class="w"> </span><span class="s2">"A CIFAR dataset, downloaded and unpacked (default: CIFAR-10)."</span>
 <span class="nd">@with_url</span><span class="w"> </span><span class="s2">"https://github.com/knit-sh/image-classifier-example/releases/download/datasets-v1/cifar-10-python.tar.gz"</span>
 <span class="nd">@done</span>
 
+<span class="c1"># --- Type: device -----------------------------------------------------------</span>
+<span class="c1"># A validated enum for the compute device, so `--device foo` is refused up front</span>
+<span class="c1"># and describe / --help list the choices. "auto" (the first value) is the default.</span>
+<span class="nd">@enum</span><span class="w"> </span><span class="s2">"device"</span><span class="w"> </span><span class="s2">"auto"</span><span class="w"> </span><span class="s2">"cpu"</span><span class="w"> </span><span class="s2">"cuda"</span><span class="w"> </span><span class="s2">"xpu"</span>
+
 <span class="c1"># --- Job: train -------------------------------------------------------------</span>
 <span class="c1"># Trains one architecture and records its validation accuracy. Every searchable</span>
-<span class="c1"># parameter carries a --domain; dataset and epochs are fixed.</span>
+<span class="c1"># parameter carries a --domain; dataset and epochs are fixed. It requires the</span>
+<span class="c1"># ROLE "cnnenv", so any of the three setups above satisfies it. --device is a</span>
+<span class="c1"># recorded input, forwarded to the program and honored-or-fail (an explicit</span>
+<span class="c1"># cuda/xpu stops the run if absent, so a run never silently falls back to CPU).</span>
+<span class="c1"># val_accuracy is declared --unset "0": the body's "${acc:-0}" fallback on a</span>
+<span class="c1"># failed parse is recorded as SQL NULL, not a misleading zero.</span>
 <span class="nd">@job</span><span class="w"> </span><span class="s2">"train"</span><span class="w"> </span><span class="s2">"Train the CNN and record its validation accuracy."</span>
 <span class="nd">@with_setup</span><span class="w">    </span><span class="s2">"cnnenv"</span>
-<span class="nd">@with_resource</span><span class="w"> </span><span class="s2">"data:cifar"</span><span class="w"> </span><span class="s2">"Name of the fetched CIFAR instance."</span>
-<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"dataset:string"</span><span class="w">        </span><span class="s2">"cifar10"</span><span class="w"> </span><span class="s2">"Dataset loader (not searched)."</span>
-<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"num-blocks:integer"</span><span class="w">    </span><span class="s2">"3"</span><span class="w">       </span><span class="s2">"Convolution blocks."</span><span class="w">          </span>--domain<span class="w"> </span><span class="s1">'[1..5]'</span>
-<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"base-channels:integer"</span><span class="w"> </span><span class="s2">"32"</span><span class="w">      </span><span class="s2">"Channels in the first block."</span><span class="w"> </span>--domain<span class="w"> </span><span class="s1">'{16,32,64}'</span>
-<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"kernel-size:integer"</span><span class="w">   </span><span class="s2">"3"</span><span class="w">       </span><span class="s2">"Convolution kernel size."</span><span class="w">     </span>--domain<span class="w"> </span><span class="s1">'{3,5}'</span>
-<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"dropout:real"</span><span class="w">          </span><span class="s2">"0.3"</span><span class="w">     </span><span class="s2">"Dropout before the classifier head."</span><span class="w"> </span>--domain<span class="w"> </span><span class="s1">'[0.0..0.5]'</span>
-<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"activation:string"</span><span class="w">     </span><span class="s2">"relu"</span><span class="w">    </span><span class="s2">"Activation function."</span><span class="w">                </span>--domain<span class="w"> </span><span class="s1">'{relu,gelu,leaky-relu}'</span>
-<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"residual:string"</span><span class="w">       </span><span class="s2">"false"</span><span class="w">   </span><span class="s2">"Residual skip connections."</span><span class="w">          </span>--domain<span class="w"> </span><span class="s1">'{false,true}'</span>
-<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"lr:real"</span><span class="w">               </span><span class="s2">"0.001"</span><span class="w">   </span><span class="s2">"Initial learning rate."</span><span class="w">              </span>--domain<span class="w"> </span><span class="s1">'[0.0001..0.1]'</span><span class="w"> </span>--log
-<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"batch-size:integer"</span><span class="w">    </span><span class="s2">"128"</span><span class="w">     </span><span class="s2">"Mini-batch size."</span><span class="w">                    </span>--domain<span class="w"> </span><span class="s1">'{32,64,128,256}'</span>
+<span class="nd">@with_resource</span><span class="w"> </span><span class="s2">"data:cifar"</span><span class="w"> </span><span class="s2">"Name of the fetched CIFAR instance (match --dataset)."</span>
+<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"dataset:string"</span><span class="w">        </span><span class="s2">"cifar10"</span><span class="w"> </span><span class="s2">"Dataset to train on: cifar10 or cifar100."</span>
+<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"num-blocks:integer"</span><span class="w">    </span><span class="s2">"3"</span><span class="w">       </span><span class="s2">"Convolution blocks (max 5)."</span><span class="w">            </span>--domain<span class="w"> </span><span class="s1">'[1..5]'</span>
+<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"base-channels:integer"</span><span class="w"> </span><span class="s2">"32"</span><span class="w">      </span><span class="s2">"Channels in the first block."</span><span class="w">           </span>--domain<span class="w"> </span><span class="s1">'{16,32,64}'</span>
+<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"kernel-size:integer"</span><span class="w">   </span><span class="s2">"3"</span><span class="w">       </span><span class="s2">"Convolution kernel size."</span><span class="w">               </span>--domain<span class="w"> </span><span class="s1">'{3,5}'</span>
+<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"dropout:real"</span><span class="w">          </span><span class="s2">"0.3"</span><span class="w">     </span><span class="s2">"Dropout before the classifier head."</span><span class="w">    </span>--domain<span class="w"> </span><span class="s1">'[0.0..0.5]'</span>
+<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"activation:string"</span><span class="w">     </span><span class="s2">"relu"</span><span class="w">    </span><span class="s2">"Activation function."</span><span class="w">                   </span>--domain<span class="w"> </span><span class="s1">'{relu,gelu,leaky-relu}'</span>
+<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"residual:string"</span><span class="w">       </span><span class="s2">"false"</span><span class="w">   </span><span class="s2">"Residual skip connections."</span><span class="w">             </span>--domain<span class="w"> </span><span class="s1">'{false,true}'</span>
+<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"lr:real"</span><span class="w">               </span><span class="s2">"0.001"</span><span class="w">   </span><span class="s2">"Initial learning rate."</span><span class="w">                 </span>--domain<span class="w"> </span><span class="s1">'[0.0001..0.1]'</span><span class="w"> </span>--log
+<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"batch-size:integer"</span><span class="w">    </span><span class="s2">"128"</span><span class="w">     </span><span class="s2">"Mini-batch size."</span><span class="w">                       </span>--domain<span class="w"> </span><span class="s1">'{32,64,128,256}'</span>
 <span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"epochs:integer"</span><span class="w">        </span><span class="s2">"3"</span><span class="w">       </span><span class="s2">"Training epochs (not searched)."</span>
-<span class="nd">@with_output</span><span class="w">   </span><span class="s2">"val_accuracy:real"</span><span class="w"> </span><span class="s2">"Final-epoch validation accuracy (%)."</span>
+<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"device:device"</span><span class="w">         </span><span class="s2">"auto"</span><span class="w">    </span><span class="s2">"Requested compute device (</span><span class="k">$(</span><span class="nb">knit_enum_values</span><span class="w"> </span>device<span class="w"> </span><span class="s2">", "</span><span class="k">)</span><span class="s2">); explicit cuda/xpu fails if absent."</span>
+<span class="nd">@with_output</span><span class="w">   </span><span class="s2">"val_accuracy:real"</span><span class="w"> </span><span class="s2">"Final-epoch validation accuracy (%)."</span><span class="w"> </span>--unset<span class="w"> </span><span class="s2">"0"</span>
 _train_job<span class="o">()</span><span class="w"> </span><span class="o">{</span>
-<span class="w">    </span><span class="nb">local</span><span class="w"> </span>datadir<span class="w"> </span>out<span class="w"> </span>acc
+<span class="w">    </span><span class="nb">local</span><span class="w"> </span>datadir<span class="w"> </span>model<span class="w"> </span>out<span class="w"> </span>acc
 <span class="w">    </span><span class="nv">datadir</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span><span class="nb">knit_resource_path</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span><span class="nb">knit_get_parameter</span><span class="w"> </span>data<span class="w"> </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="s2">"</span><span class="k">)</span><span class="s2">"</span>
+<span class="w">    </span><span class="nv">model</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">KNIT_JOB_PREFIX</span><span class="p">%/</span><span class="si">}</span><span class="s2">/model.pt"</span>
 
-<span class="w">    </span><span class="c1"># Launch the cifar-cnn-train app through `knit run` (one rank on the assigned</span>
-<span class="w">    </span><span class="c1"># node) rather than running cifar-cnn directly, so the training lands on the</span>
-<span class="w">    </span><span class="c1"># node the scheduler --- or a pilot's daemon --- assigned to the job.</span>
-<span class="w">    </span><span class="c1"># --residual is passed through verbatim; the app turns it into the bare flag.</span>
+<span class="w">    </span><span class="c1"># Launch the training through `knit run` as the cifar-cnn-train app, one rank</span>
+<span class="w">    </span><span class="c1"># on the job's allocated node (not a bare `cifar-cnn` call), so the work lands</span>
+<span class="w">    </span><span class="c1"># on the assigned node --- essential under a pilot, where the sub-job body</span>
+<span class="w">    </span><span class="c1"># runs on the launch node. --residual is passed through verbatim; the app</span>
+<span class="w">    </span><span class="c1"># turns it into the bare flag.</span>
 <span class="w">    </span><span class="nv">out</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span><span class="nb">knit</span><span class="w"> </span>run<span class="w"> </span>--procs<span class="w"> </span><span class="m">1</span><span class="w"> </span>--procs-per-node<span class="w"> </span><span class="m">1</span><span class="w"> </span>--<span class="w"> </span>cifar-cnn-train<span class="w"> </span><span class="se">\</span>
-<span class="w">        </span>--model<span class="w">         </span><span class="s2">"</span><span class="si">${</span><span class="nv">KNIT_JOB_PREFIX</span><span class="p">%/</span><span class="si">}</span><span class="s2">/model.pt"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">        </span>--model<span class="w">         </span><span class="s2">"</span><span class="si">${</span><span class="nv">model</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">        </span>--datadir<span class="w">       </span><span class="s2">"</span><span class="si">${</span><span class="nv">datadir</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--dataset<span class="w">       </span>dataset<span class="w">       </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
 <span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--num-blocks<span class="w">    </span>num-blocks<span class="w">    </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
@@ -1444,22 +1615,30 @@ _train_job<span class="o">()</span><span class="w"> </span><span class="o">{</sp
 <span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--residual<span class="w">      </span>residual<span class="w">      </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
 <span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--lr<span class="w">            </span>lr<span class="w">            </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
 <span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--batch-size<span class="w">    </span>batch-size<span class="w">    </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
-<span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--epochs<span class="w">        </span>epochs<span class="w">        </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">))</span><span class="s2">"</span>
+<span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--epochs<span class="w">        </span>epochs<span class="w">        </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
+<span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--device<span class="w">        </span>device<span class="w">        </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">))</span><span class="s2">"</span>
 
+<span class="w">    </span><span class="c1"># The app recorded val_accuracy on its own row; re-emit it here so the</span>
+<span class="w">    </span><span class="c1"># objective also lives on the `train` row, where the sweep ranks it, ax reads</span>
+<span class="w">    </span><span class="c1"># it, and `inspect` joins on it.</span>
 <span class="w">    </span><span class="nv">acc</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>grep<span class="w"> </span>-oE<span class="w"> </span><span class="s1">'RESULT val_accuracy=[0-9.]+'</span><span class="w"> </span><span class="o">&lt;&lt;&lt;</span><span class="s2">"</span><span class="si">${</span><span class="nv">out</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-1<span class="w"> </span><span class="p">|</span><span class="w"> </span>cut<span class="w"> </span>-d<span class="o">=</span><span class="w"> </span>-f2<span class="k">)</span><span class="s2">"</span>
 <span class="w">    </span><span class="nb">knit_output</span><span class="w"> </span><span class="s2">"val_accuracy"</span><span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">acc</span><span class="k">:-</span><span class="nv">0</span><span class="si">}</span><span class="s2">"</span>
 <span class="o">}</span>
 <span class="nd">@done</span>
 
 <span class="c1"># --- App: cifar-cnn-train ---------------------------------------------------</span>
-<span class="c1"># The unit `knit run` launches: one `cifar-cnn train` on the assigned node. It</span>
-<span class="c1"># inherits the job's cnnenv setup, records val_accuracy on its own row, and prints</span>
-<span class="c1"># the metric line on stdout for the train job to read back.</span>
+<span class="c1"># The unit `knit run` places on a node: one `cifar-cnn train`. The train job</span>
+<span class="c1"># launches it (rather than calling cifar-cnn directly) so the work lands on the</span>
+<span class="c1"># node the scheduler --- or a pilot's daemon --- assigned to the job: a pilot</span>
+<span class="c1"># sub-job's body runs on the pilot's LAUNCH node, and only work launched through</span>
+<span class="c1"># `knit run` reaches the node set aside for it. It takes one rank, inherits the</span>
+<span class="c1"># job's cnnenv setup (so cifar-cnn is on PATH), records val_accuracy on its own</span>
+<span class="c1"># row, and prints the metric line on stdout for the job to read back.</span>
 <span class="nd">@app</span><span class="w"> </span><span class="s2">"cifar-cnn-train"</span><span class="w"> </span><span class="s2">"Train the CNN on the assigned node and record its accuracy."</span>
-<span class="nd">@with_required</span><span class="w"> </span><span class="s2">"model:string"</span><span class="w">   </span><span class="s2">"Absolute path for the trained model (the job supplies one)."</span>
-<span class="nd">@with_required</span><span class="w"> </span><span class="s2">"datadir:string"</span><span class="w"> </span><span class="s2">"Absolute path of the staged dataset directory."</span>
-<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"dataset:string"</span><span class="w">        </span><span class="s2">"cifar10"</span><span class="w"> </span><span class="s2">"Dataset loader (not searched)."</span>
-<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"num-blocks:integer"</span><span class="w">    </span><span class="s2">"3"</span><span class="w">       </span><span class="s2">"Convolution blocks."</span>
+<span class="nd">@with_required</span><span class="w"> </span><span class="s2">"model:string"</span><span class="w">           </span><span class="s2">"Absolute path for the trained model (the job supplies one)."</span>
+<span class="nd">@with_required</span><span class="w"> </span><span class="s2">"datadir:string"</span><span class="w">         </span><span class="s2">"Absolute path of the staged dataset directory."</span>
+<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"dataset:string"</span><span class="w">        </span><span class="s2">"cifar10"</span><span class="w"> </span><span class="s2">"Dataset to train on: cifar10 or cifar100."</span>
+<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"num-blocks:integer"</span><span class="w">    </span><span class="s2">"3"</span><span class="w">       </span><span class="s2">"Convolution blocks (max 5)."</span>
 <span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"base-channels:integer"</span><span class="w"> </span><span class="s2">"32"</span><span class="w">      </span><span class="s2">"Channels in the first block."</span>
 <span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"kernel-size:integer"</span><span class="w">   </span><span class="s2">"3"</span><span class="w">       </span><span class="s2">"Convolution kernel size."</span>
 <span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"dropout:real"</span><span class="w">          </span><span class="s2">"0.3"</span><span class="w">     </span><span class="s2">"Dropout before the classifier head."</span>
@@ -1468,14 +1647,16 @@ _train_job<span class="o">()</span><span class="w"> </span><span class="o">{</sp
 <span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"lr:real"</span><span class="w">               </span><span class="s2">"0.001"</span><span class="w">   </span><span class="s2">"Initial learning rate."</span>
 <span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"batch-size:integer"</span><span class="w">    </span><span class="s2">"128"</span><span class="w">     </span><span class="s2">"Mini-batch size."</span>
 <span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"epochs:integer"</span><span class="w">        </span><span class="s2">"3"</span><span class="w">       </span><span class="s2">"Training epochs."</span>
-<span class="nd">@with_output</span><span class="w">   </span><span class="s2">"val_accuracy:real"</span><span class="w"> </span><span class="s2">"Final-epoch validation accuracy (%)."</span>
+<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"device:device"</span><span class="w">         </span><span class="s2">"auto"</span><span class="w">    </span><span class="s2">"Requested compute device (</span><span class="k">$(</span><span class="nb">knit_enum_values</span><span class="w"> </span>device<span class="w"> </span><span class="s2">", "</span><span class="k">)</span><span class="s2">)."</span>
+<span class="nd">@with_output</span><span class="w">   </span><span class="s2">"val_accuracy:real"</span><span class="w"> </span><span class="s2">"Final-epoch validation accuracy (%)."</span><span class="w"> </span>--unset<span class="w"> </span><span class="s2">"0"</span>
 _cifar_cnn_train_app<span class="o">()</span><span class="w"> </span><span class="o">{</span>
 <span class="w">    </span><span class="c1"># Report where the launcher placed this rank (on stderr, so it stays out of</span>
 <span class="w">    </span><span class="c1"># the metric line the job captures on stdout).</span>
 <span class="w">    </span><span class="nb">printf</span><span class="w"> </span><span class="s1">'cifar-cnn-train running on host: %s\n'</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>hostname<span class="k">)</span><span class="s2">"</span><span class="w"> </span>&gt;<span class="p">&amp;</span><span class="m">2</span>
 
-<span class="w">    </span><span class="c1"># The program takes --residual as a bare flag, so its true/false value becomes</span>
-<span class="w">    </span><span class="c1"># the flag's presence or absence.</span>
+<span class="w">    </span><span class="c1"># Train, merging stderr into stdout and teeing to stderr so progress streams</span>
+<span class="w">    </span><span class="c1"># live while the full output is captured for parsing. --residual is a bare</span>
+<span class="w">    </span><span class="c1"># flag: its true/false becomes the flag's presence or absence.</span>
 <span class="w">    </span><span class="nb">local</span><span class="w"> </span>out<span class="w"> </span>acc
 <span class="w">    </span><span class="nv">out</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>cifar-cnn<span class="w"> </span>train<span class="w"> </span><span class="se">\</span>
 <span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--model<span class="w">         </span>model<span class="w">         </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
@@ -1490,6 +1671,7 @@ _cifar_cnn_train_app<span class="o">()</span><span class="w"> </span><span class
 <span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--lr<span class="w">            </span>lr<span class="w">            </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
 <span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--batch-size<span class="w">    </span>batch-size<span class="w">    </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
 <span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--epochs<span class="w">        </span>epochs<span class="w">        </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
+<span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--device<span class="w">        </span>device<span class="w">        </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
 <span class="w">        </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tee<span class="w"> </span>-a<span class="w"> </span>/dev/stderr<span class="k">)</span><span class="s2">"</span>
 
 <span class="w">    </span><span class="nv">acc</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>grep<span class="w"> </span>-oE<span class="w"> </span><span class="s1">'RESULT val_accuracy=[0-9.]+'</span><span class="w"> </span><span class="o">&lt;&lt;&lt;</span><span class="s2">"</span><span class="si">${</span><span class="nv">out</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-1<span class="w"> </span><span class="p">|</span><span class="w"> </span>cut<span class="w"> </span>-d<span class="o">=</span><span class="w"> </span>-f2<span class="k">)</span><span class="s2">"</span>
@@ -1500,9 +1682,11 @@ _cifar_cnn_train_app<span class="o">()</span><span class="w"> </span><span class
 
 <span class="c1"># --- Job: sweep-pilot -------------------------------------------------------</span>
 <span class="c1"># Drains a prepared sweep inside one allocation, resuming across walltime</span>
-<span class="c1"># windows: job reconcile -&gt; job reset -&gt; submit drain. The drain's --max-inflight</span>
-<span class="c1"># is sized to the pilot's node count (one single-node `train` per node) so the</span>
-<span class="c1"># whole allocation works at once instead of one job at a time.</span>
+<span class="c1"># windows: job reconcile -&gt; job reset -&gt; submit drain. All three are no-ops on a</span>
+<span class="c1"># clean first run, so the body behaves the same whether it starts or resumes a</span>
+<span class="c1"># sweep; to finish a sweep a kill cut short, submit the same pilot again. The</span>
+<span class="c1"># drain's --max-inflight is sized to the pilot's node count (one single-node</span>
+<span class="c1"># `train` per node) so the whole allocation works at once.</span>
 <span class="nd">@job</span><span class="w"> </span><span class="s2">"sweep-pilot"</span><span class="w"> </span><span class="s2">"Drain a prepared sweep inside one pilot allocation."</span>
 <span class="nd">@without_setup</span>
 <span class="nd">@with_pilot</span>
@@ -1532,22 +1716,55 @@ _tune_pilot_job<span class="o">()</span><span class="w"> </span><span class="o">
 <span class="o">}</span>
 <span class="nd">@done</span>
 
+<span class="c1"># --- Command: inspect -------------------------------------------------------</span>
+<span class="c1"># Rank a group's training runs by validation accuracy without a hand-written SQL</span>
+<span class="c1"># JOIN. `knit query graph` follows the provenance PATH instead: the `call` edge</span>
+<span class="c1"># from each group `jobs` row (submit's row, carrying the --group label) to the</span>
+<span class="c1"># `train` body row that recorded the parameters and val_accuracy. Binding the</span>
+<span class="c1"># edge as `c` lets the same query project computed columns too: `round()` tidies</span>
+<span class="c1"># `lr`, and the call edge's `end_time - start_time` is the run's wall-time in</span>
+<span class="c1"># seconds. (`group` is a SQL keyword, so it is backtick-quoted in the Cypher.)</span>
+<span class="c1"># START inspect</span>
+<span class="nd">@command</span><span class="w"> </span><span class="s2">"inspect"</span><span class="w"> </span><span class="s2">"Rank a group's training runs by validation accuracy."</span>
+<span class="nd">@with_optional</span><span class="w"> </span><span class="s2">"group:string"</span><span class="w"> </span><span class="s2">"tune"</span><span class="w"> </span><span class="s2">"Sweep group or campaign name to rank (e.g. grid, tune)."</span>
+_inspect_cmd<span class="o">()</span><span class="w"> </span><span class="o">{</span>
+<span class="w">    </span><span class="nb">local</span><span class="w"> </span>group
+<span class="w">    </span><span class="nv">group</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span><span class="nb">knit_get_parameter</span><span class="w"> </span>group<span class="w"> </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="s2">"</span>
+<span class="w">    </span><span class="nb">knit</span><span class="w"> </span>query<span class="w"> </span>graph<span class="w"> </span>--format<span class="w"> </span>column<span class="w"> </span>--header<span class="w"> </span>--exec<span class="w"> </span><span class="s2">"</span>
+<span class="s2">        MATCH (j:jobs)-[c:call]-&gt;(t:train)</span>
+<span class="s2">        WHERE j.\`group\` = '</span><span class="si">${</span><span class="nv">group</span><span class="si">}</span><span class="s2">'</span>
+<span class="s2">        RETURN t.num_blocks   AS nb,</span>
+<span class="s2">               t.kernel_size   AS ks,</span>
+<span class="s2">               t.base_channels AS bc,</span>
+<span class="s2">               t.batch_size    AS bs,</span>
+<span class="s2">               t.activation    AS act,</span>
+<span class="s2">               round(t.lr, 4)  AS lr,</span>
+<span class="s2">               t.val_accuracy  AS acc,</span>
+<span class="s2">               round(c.end_time - c.start_time, 1) AS secs</span>
+<span class="s2">        ORDER BY t.val_accuracy DESC"</span>
+<span class="o">}</span>
+<span class="nd">@done</span>
+<span class="c1"># END inspect</span>
+
 <span class="nb">knit</span><span class="w"> </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span>
 </pre></div>
 </div>
 </div>
-<input id="sd-tab-item-13" name="sd-tab-set-6" type="radio">
-<label aria-controls="sd-tab-item-13-content" class="sd-tab-label" data-sync-group="tab" data-sync-id="knit-long" for="sd-tab-item-13">
-Long form</label><div class="sd-tab-content docutils" id="sd-tab-item-13-content">
+<input id="sd-tab-item-15" name="sd-tab-set-7" type="radio">
+<label aria-controls="sd-tab-item-15-content" class="sd-tab-label" data-sync-group="tab" data-sync-id="knit-long" for="sd-tab-item-15">
+Long form</label><div class="sd-tab-content docutils" id="sd-tab-item-15-content">
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="ch">#!/bin/bash</span>
 
 <span class="c1"># doc-check: source-only</span>
 <span class="c1">#</span>
-<span class="c1"># The complete Part III experiment in one file: a uv-backed setup that installs</span>
-<span class="c1"># the cifar-cnn classifier, a cifar resource, the train job with its full</span>
-<span class="c1"># eight-parameter search space, and the two pilot jobs --- sweep-pilot (drains a</span>
-<span class="c1"># prepared grid, resumable) and tune-pilot (runs an ax campaign). This is the</span>
-<span class="c1"># final state of the experiment built up over Steps 1--8.</span>
+<span class="c1"># The complete Part III experiment in one file: three accelerator-matched uv</span>
+<span class="c1"># setups that install the cifar-cnn classifier (all providing the role</span>
+<span class="c1"># "cnnenv"), a cifar resource, the train job with its full eight-parameter</span>
+<span class="c1"># search space and a honored-or-fail --device input, the cifar-cnn-train app it</span>
+<span class="c1"># launches through `knit run`, the two pilot jobs --- sweep-pilot (drains a</span>
+<span class="c1"># prepared grid, resumable) and tune-pilot (runs an ax campaign) --- and an</span>
+<span class="c1"># inspect command that ranks a group's runs by accuracy. This is the final state</span>
+<span class="c1"># of the experiment built up over Steps 1--9.</span>
 <span class="c1">#</span>
 <span class="c1"># Source-only: training needs uv, the dataset, and real compute, pilots need a</span>
 <span class="c1"># scheduler, and "ax optimize" drives a real Ax environment, none of which run in</span>
@@ -1558,55 +1775,145 @@ Long form</label><div class="sd-tab-content docutils" id="sd-tab-item-13-content
 <span class="nb">source</span><span class="w"> </span>knit.sh
 
 <span class="c1"># uv and ax ship as plugins. Importing uv adds the uv environment manager the</span>
-<span class="c1"># setup uses; importing ax adds the `ax` optimizer commands (ax imports uv too).</span>
+<span class="c1"># setups use; importing ax adds the `ax` optimizer commands (ax imports uv too).</span>
 <span class="nb">knit_import</span><span class="w"> </span>uv
 <span class="nb">knit_import</span><span class="w"> </span>ax
 
 <span class="nb">knit_set_program_description</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="s2">"Tune a CNN image classifier on CIFAR-10 with a sweep and Bayesian optimization."</span>
 
-<span class="c1"># --- Setup ------------------------------------------------------------------</span>
-<span class="c1"># A uv environment with the cifar-cnn classifier installed from its git repo. Its</span>
-<span class="c1"># one-line body pins TMPDIR to /tmp so PyTorch's DataLoader worker sockets stay</span>
-<span class="c1"># within the 108-byte AF_UNIX path limit (a long cluster TMPDIR overflows it).</span>
-<span class="nb">knit_register_setup</span><span class="w"> </span><span class="s2">"cnnenv"</span><span class="w"> </span>_cnnenv_setup<span class="w"> </span><span class="s2">"A uv environment with the cifar-cnn classifier installed."</span>
-<span class="nd">@with_uv_specs</span><span class="w"> </span><span class="s2">"cifar-cnn @ git+https://github.com/knit-sh/image-classifier-example.git@v1.0.0"</span>
-_cnnenv_setup<span class="o">()</span><span class="w"> </span><span class="o">{</span><span class="w"> </span><span class="nb">knit_setup_env_set</span><span class="w"> </span>TMPDIR<span class="w"> </span>/tmp<span class="p">;</span><span class="w"> </span><span class="o">}</span>
+<span class="c1"># --- Setups -----------------------------------------------------------------</span>
+<span class="c1"># cnnenv is a Python environment with cifar-cnn installed and a PyTorch build</span>
+<span class="c1"># matched to the machine's accelerator. Only where PyTorch comes from differs</span>
+<span class="c1"># between machines, so that difference is expressed as THREE declarative uv</span>
+<span class="c1"># setups that all provide the same ROLE "cnnenv". The train job requires the</span>
+<span class="c1"># role, not a named setup, so whichever one a site builds satisfies it. Each pins</span>
+<span class="c1"># TMPDIR to the node-local /tmp so PyTorch DataLoader worker sockets stay within</span>
+<span class="c1"># the 108-byte AF_UNIX path limit (a long cluster TMPDIR overflows it);</span>
+<span class="c1"># knit_setup_env_set writes it into the setup's .activate.sh.</span>
+<span class="c1">#</span>
+<span class="c1"># cnnenv-cpu / cnnenv-cuda are HERMETIC: @with_uv_env takes an inline pyproject</span>
+<span class="c1"># that pins torch+torchvision to the matching PyTorch wheel index</span>
+<span class="c1"># (download.pytorch.org/whl/&lt;cpu|cu121&gt;) via [tool.uv.index], and uv resolves the</span>
+<span class="c1"># whole stack on a managed Python --- reproducible on any machine. cifar-cnn</span>
+<span class="c1"># comes from its git repository pinned to the immutable tag @v1.0.0.</span>
+<span class="c1"># START setup-cpu</span>
+<span class="nb">knit_register_setup</span><span class="w"> </span><span class="s2">"cnnenv-cpu"</span><span class="w"> </span>_cnnenv_cpu_setup<span class="w"> </span><span class="s2">"cifar-cnn in a hermetic uv env with CPU PyTorch (wheel index)."</span>
+<span class="nd">@with_uv_env</span><span class="w"> </span><span class="s">&lt;&lt;'TOML'</span>
+<span class="s">[project]</span>
+<span class="s">name = "cnnenv"</span>
+<span class="s">version = "0.0.0"</span>
+<span class="s">requires-python = "&gt;=3.11"</span>
+<span class="s">dependencies = [</span>
+<span class="s">    "torch",</span>
+<span class="s">    "torchvision",</span>
+<span class="s">    "pillow",</span>
+<span class="s">    "cifar-cnn @ git+https://github.com/knit-sh/image-classifier-example.git@v1.0.0",</span>
+<span class="s">]</span>
+
+<span class="s">[tool.uv.sources]</span>
+<span class="s">torch = { index = "pytorch" }</span>
+<span class="s">torchvision = { index = "pytorch" }</span>
+
+<span class="s">[[tool.uv.index]]</span>
+<span class="s">name = "pytorch"</span>
+<span class="s">url = "https://download.pytorch.org/whl/cpu"</span>
+<span class="s">explicit = true</span>
+<span class="s">TOML</span>
+<span class="nb">knit_provides_setup_role</span><span class="w"> </span><span class="s2">"cnnenv"</span>
+_cnnenv_cpu_setup<span class="o">()</span><span class="w"> </span><span class="o">{</span><span class="w"> </span><span class="nb">knit_setup_env_set</span><span class="w"> </span>TMPDIR<span class="w"> </span>/tmp<span class="p">;</span><span class="w"> </span><span class="o">}</span>
+<span class="nb">knit_done</span>
+<span class="c1"># END setup-cpu</span>
+
+<span class="c1"># cnnenv-cuda is the NVIDIA twin of cnnenv-cpu: the same hermetic pyproject with</span>
+<span class="c1"># the CUDA wheel index (cu121) in place of cpu.</span>
+<span class="nb">knit_register_setup</span><span class="w"> </span><span class="s2">"cnnenv-cuda"</span><span class="w"> </span>_cnnenv_cuda_setup<span class="w"> </span><span class="s2">"cifar-cnn in a hermetic uv env with CUDA PyTorch (wheel index)."</span>
+<span class="nd">@with_uv_env</span><span class="w"> </span><span class="s">&lt;&lt;'TOML'</span>
+<span class="s">[project]</span>
+<span class="s">name = "cnnenv"</span>
+<span class="s">version = "0.0.0"</span>
+<span class="s">requires-python = "&gt;=3.11"</span>
+<span class="s">dependencies = [</span>
+<span class="s">    "torch",</span>
+<span class="s">    "torchvision",</span>
+<span class="s">    "pillow",</span>
+<span class="s">    "cifar-cnn @ git+https://github.com/knit-sh/image-classifier-example.git@v1.0.0",</span>
+<span class="s">]</span>
+
+<span class="s">[tool.uv.sources]</span>
+<span class="s">torch = { index = "pytorch" }</span>
+<span class="s">torchvision = { index = "pytorch" }</span>
+
+<span class="s">[[tool.uv.index]]</span>
+<span class="s">name = "pytorch"</span>
+<span class="s">url = "https://download.pytorch.org/whl/cu121"</span>
+<span class="s">explicit = true</span>
+<span class="s">TOML</span>
+<span class="nb">knit_provides_setup_role</span><span class="w"> </span><span class="s2">"cnnenv"</span>
+_cnnenv_cuda_setup<span class="o">()</span><span class="w"> </span><span class="o">{</span><span class="w"> </span><span class="nb">knit_setup_env_set</span><span class="w"> </span>TMPDIR<span class="w"> </span>/tmp<span class="p">;</span><span class="w"> </span><span class="o">}</span>
 <span class="nb">knit_done</span>
 
+<span class="c1"># cnnenv-xpu (Aurora) is LAYERED: torch+torchvision+XPU come from the site</span>
+<span class="c1"># `frameworks` module (loaded by the machine profile). @with_uv_layered builds</span>
+<span class="c1"># the venv --system-site-packages on that module's Python, and @with_uv_no_deps</span>
+<span class="c1"># installs cifar-cnn without pulling a PyPI torch over the module's XPU build.</span>
+<span class="c1"># START setup-xpu</span>
+<span class="nb">knit_register_setup</span><span class="w"> </span><span class="s2">"cnnenv-xpu"</span><span class="w"> </span>_cnnenv_xpu_setup<span class="w"> </span><span class="s2">"cifar-cnn layered on the Aurora frameworks module (Intel XPU)."</span>
+<span class="nd">@with_uv_specs</span><span class="w"> </span><span class="s2">"cifar-cnn @ git+https://github.com/knit-sh/image-classifier-example.git@v1.0.0"</span>
+<span class="nd">@with_uv_layered</span>
+<span class="nd">@with_uv_no_deps</span>
+<span class="nb">knit_provides_setup_role</span><span class="w"> </span><span class="s2">"cnnenv"</span>
+_cnnenv_xpu_setup<span class="o">()</span><span class="w"> </span><span class="o">{</span><span class="w"> </span><span class="nb">knit_setup_env_set</span><span class="w"> </span>TMPDIR<span class="w"> </span>/tmp<span class="p">;</span><span class="w"> </span><span class="o">}</span>
+<span class="nb">knit_done</span>
+<span class="c1"># END setup-xpu</span>
+
 <span class="c1"># --- Resource ---------------------------------------------------------------</span>
-<span class="c1"># The CIFAR-10 dataset, downloaded and unpacked by `knit fetch`.</span>
-<span class="nb">knit_register_resource</span><span class="w"> </span><span class="s2">"cifar"</span><span class="w"> </span><span class="s2">"The CIFAR-10 dataset, downloaded and unpacked."</span>
+<span class="c1"># A CIFAR dataset, downloaded and unpacked by `knit fetch`. The default URL is</span>
+<span class="c1"># CIFAR-10; override it to fetch CIFAR-100 as a second instance.</span>
+<span class="nb">knit_register_resource</span><span class="w"> </span><span class="s2">"cifar"</span><span class="w"> </span><span class="s2">"A CIFAR dataset, downloaded and unpacked (default: CIFAR-10)."</span>
 <span class="nb">knit_with_url</span><span class="w"> </span><span class="s2">"https://github.com/knit-sh/image-classifier-example/releases/download/datasets-v1/cifar-10-python.tar.gz"</span>
 <span class="nb">knit_done</span>
 
+<span class="c1"># --- Type: device -----------------------------------------------------------</span>
+<span class="c1"># A validated enum for the compute device, so `--device foo` is refused up front</span>
+<span class="c1"># and describe / --help list the choices. "auto" (the first value) is the default.</span>
+<span class="nb">knit_enum</span><span class="w"> </span><span class="s2">"device"</span><span class="w"> </span><span class="s2">"auto"</span><span class="w"> </span><span class="s2">"cpu"</span><span class="w"> </span><span class="s2">"cuda"</span><span class="w"> </span><span class="s2">"xpu"</span>
+
 <span class="c1"># --- Job: train -------------------------------------------------------------</span>
 <span class="c1"># Trains one architecture and records its validation accuracy. Every searchable</span>
-<span class="c1"># parameter carries a --domain; dataset and epochs are fixed.</span>
+<span class="c1"># parameter carries a --domain; dataset and epochs are fixed. It requires the</span>
+<span class="c1"># ROLE "cnnenv", so any of the three setups above satisfies it. --device is a</span>
+<span class="c1"># recorded input, forwarded to the program and honored-or-fail (an explicit</span>
+<span class="c1"># cuda/xpu stops the run if absent, so a run never silently falls back to CPU).</span>
+<span class="c1"># val_accuracy is declared --unset "0": the body's "${acc:-0}" fallback on a</span>
+<span class="c1"># failed parse is recorded as SQL NULL, not a misleading zero.</span>
 <span class="nb">knit_register_job</span><span class="w"> </span><span class="s2">"train"</span><span class="w"> </span>_train_job<span class="w"> </span><span class="s2">"Train the CNN and record its validation accuracy."</span>
 <span class="nb">knit_with_setup</span><span class="w">    </span><span class="s2">"cnnenv"</span>
-<span class="nb">knit_with_resource</span><span class="w"> </span><span class="s2">"data:cifar"</span><span class="w"> </span><span class="s2">"Name of the fetched CIFAR instance."</span>
-<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"dataset:string"</span><span class="w">        </span><span class="s2">"cifar10"</span><span class="w"> </span><span class="s2">"Dataset loader (not searched)."</span>
-<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"num-blocks:integer"</span><span class="w">    </span><span class="s2">"3"</span><span class="w">       </span><span class="s2">"Convolution blocks."</span><span class="w">          </span>--domain<span class="w"> </span><span class="s1">'[1..5]'</span>
-<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"base-channels:integer"</span><span class="w"> </span><span class="s2">"32"</span><span class="w">      </span><span class="s2">"Channels in the first block."</span><span class="w"> </span>--domain<span class="w"> </span><span class="s1">'{16,32,64}'</span>
-<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"kernel-size:integer"</span><span class="w">   </span><span class="s2">"3"</span><span class="w">       </span><span class="s2">"Convolution kernel size."</span><span class="w">     </span>--domain<span class="w"> </span><span class="s1">'{3,5}'</span>
-<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"dropout:real"</span><span class="w">          </span><span class="s2">"0.3"</span><span class="w">     </span><span class="s2">"Dropout before the classifier head."</span><span class="w"> </span>--domain<span class="w"> </span><span class="s1">'[0.0..0.5]'</span>
-<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"activation:string"</span><span class="w">     </span><span class="s2">"relu"</span><span class="w">    </span><span class="s2">"Activation function."</span><span class="w">                </span>--domain<span class="w"> </span><span class="s1">'{relu,gelu,leaky-relu}'</span>
-<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"residual:string"</span><span class="w">       </span><span class="s2">"false"</span><span class="w">   </span><span class="s2">"Residual skip connections."</span><span class="w">          </span>--domain<span class="w"> </span><span class="s1">'{false,true}'</span>
-<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"lr:real"</span><span class="w">               </span><span class="s2">"0.001"</span><span class="w">   </span><span class="s2">"Initial learning rate."</span><span class="w">              </span>--domain<span class="w"> </span><span class="s1">'[0.0001..0.1]'</span><span class="w"> </span>--log
-<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"batch-size:integer"</span><span class="w">    </span><span class="s2">"128"</span><span class="w">     </span><span class="s2">"Mini-batch size."</span><span class="w">                    </span>--domain<span class="w"> </span><span class="s1">'{32,64,128,256}'</span>
+<span class="nb">knit_with_resource</span><span class="w"> </span><span class="s2">"data:cifar"</span><span class="w"> </span><span class="s2">"Name of the fetched CIFAR instance (match --dataset)."</span>
+<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"dataset:string"</span><span class="w">        </span><span class="s2">"cifar10"</span><span class="w"> </span><span class="s2">"Dataset to train on: cifar10 or cifar100."</span>
+<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"num-blocks:integer"</span><span class="w">    </span><span class="s2">"3"</span><span class="w">       </span><span class="s2">"Convolution blocks (max 5)."</span><span class="w">            </span>--domain<span class="w"> </span><span class="s1">'[1..5]'</span>
+<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"base-channels:integer"</span><span class="w"> </span><span class="s2">"32"</span><span class="w">      </span><span class="s2">"Channels in the first block."</span><span class="w">           </span>--domain<span class="w"> </span><span class="s1">'{16,32,64}'</span>
+<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"kernel-size:integer"</span><span class="w">   </span><span class="s2">"3"</span><span class="w">       </span><span class="s2">"Convolution kernel size."</span><span class="w">               </span>--domain<span class="w"> </span><span class="s1">'{3,5}'</span>
+<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"dropout:real"</span><span class="w">          </span><span class="s2">"0.3"</span><span class="w">     </span><span class="s2">"Dropout before the classifier head."</span><span class="w">    </span>--domain<span class="w"> </span><span class="s1">'[0.0..0.5]'</span>
+<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"activation:string"</span><span class="w">     </span><span class="s2">"relu"</span><span class="w">    </span><span class="s2">"Activation function."</span><span class="w">                   </span>--domain<span class="w"> </span><span class="s1">'{relu,gelu,leaky-relu}'</span>
+<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"residual:string"</span><span class="w">       </span><span class="s2">"false"</span><span class="w">   </span><span class="s2">"Residual skip connections."</span><span class="w">             </span>--domain<span class="w"> </span><span class="s1">'{false,true}'</span>
+<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"lr:real"</span><span class="w">               </span><span class="s2">"0.001"</span><span class="w">   </span><span class="s2">"Initial learning rate."</span><span class="w">                 </span>--domain<span class="w"> </span><span class="s1">'[0.0001..0.1]'</span><span class="w"> </span>--log
+<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"batch-size:integer"</span><span class="w">    </span><span class="s2">"128"</span><span class="w">     </span><span class="s2">"Mini-batch size."</span><span class="w">                       </span>--domain<span class="w"> </span><span class="s1">'{32,64,128,256}'</span>
 <span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"epochs:integer"</span><span class="w">        </span><span class="s2">"3"</span><span class="w">       </span><span class="s2">"Training epochs (not searched)."</span>
-<span class="nb">knit_with_output</span><span class="w">   </span><span class="s2">"val_accuracy:real"</span><span class="w"> </span><span class="s2">"Final-epoch validation accuracy (%)."</span>
+<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"device:device"</span><span class="w">         </span><span class="s2">"auto"</span><span class="w">    </span><span class="s2">"Requested compute device (</span><span class="k">$(</span><span class="nb">knit_enum_values</span><span class="w"> </span>device<span class="w"> </span><span class="s2">", "</span><span class="k">)</span><span class="s2">); explicit cuda/xpu fails if absent."</span>
+<span class="nb">knit_with_output</span><span class="w">   </span><span class="s2">"val_accuracy:real"</span><span class="w"> </span><span class="s2">"Final-epoch validation accuracy (%)."</span><span class="w"> </span>--unset<span class="w"> </span><span class="s2">"0"</span>
 _train_job<span class="o">()</span><span class="w"> </span><span class="o">{</span>
-<span class="w">    </span><span class="nb">local</span><span class="w"> </span>datadir<span class="w"> </span>out<span class="w"> </span>acc
+<span class="w">    </span><span class="nb">local</span><span class="w"> </span>datadir<span class="w"> </span>model<span class="w"> </span>out<span class="w"> </span>acc
 <span class="w">    </span><span class="nv">datadir</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span><span class="nb">knit_resource_path</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span><span class="nb">knit_get_parameter</span><span class="w"> </span>data<span class="w"> </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="s2">"</span><span class="k">)</span><span class="s2">"</span>
+<span class="w">    </span><span class="nv">model</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">KNIT_JOB_PREFIX</span><span class="p">%/</span><span class="si">}</span><span class="s2">/model.pt"</span>
 
-<span class="w">    </span><span class="c1"># Launch the cifar-cnn-train app through `knit run` (one rank on the assigned</span>
-<span class="w">    </span><span class="c1"># node) rather than running cifar-cnn directly, so the training lands on the</span>
-<span class="w">    </span><span class="c1"># node the scheduler --- or a pilot's daemon --- assigned to the job.</span>
-<span class="w">    </span><span class="c1"># --residual is passed through verbatim; the app turns it into the bare flag.</span>
+<span class="w">    </span><span class="c1"># Launch the training through `knit run` as the cifar-cnn-train app, one rank</span>
+<span class="w">    </span><span class="c1"># on the job's allocated node (not a bare `cifar-cnn` call), so the work lands</span>
+<span class="w">    </span><span class="c1"># on the assigned node --- essential under a pilot, where the sub-job body</span>
+<span class="w">    </span><span class="c1"># runs on the launch node. --residual is passed through verbatim; the app</span>
+<span class="w">    </span><span class="c1"># turns it into the bare flag.</span>
 <span class="w">    </span><span class="nv">out</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span><span class="nb">knit</span><span class="w"> </span>run<span class="w"> </span>--procs<span class="w"> </span><span class="m">1</span><span class="w"> </span>--procs-per-node<span class="w"> </span><span class="m">1</span><span class="w"> </span>--<span class="w"> </span>cifar-cnn-train<span class="w"> </span><span class="se">\</span>
-<span class="w">        </span>--model<span class="w">         </span><span class="s2">"</span><span class="si">${</span><span class="nv">KNIT_JOB_PREFIX</span><span class="p">%/</span><span class="si">}</span><span class="s2">/model.pt"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">        </span>--model<span class="w">         </span><span class="s2">"</span><span class="si">${</span><span class="nv">model</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">        </span>--datadir<span class="w">       </span><span class="s2">"</span><span class="si">${</span><span class="nv">datadir</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--dataset<span class="w">       </span>dataset<span class="w">       </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
 <span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--num-blocks<span class="w">    </span>num-blocks<span class="w">    </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
@@ -1617,22 +1924,30 @@ _train_job<span class="o">()</span><span class="w"> </span><span class="o">{</sp
 <span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--residual<span class="w">      </span>residual<span class="w">      </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
 <span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--lr<span class="w">            </span>lr<span class="w">            </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
 <span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--batch-size<span class="w">    </span>batch-size<span class="w">    </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
-<span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--epochs<span class="w">        </span>epochs<span class="w">        </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">))</span><span class="s2">"</span>
+<span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--epochs<span class="w">        </span>epochs<span class="w">        </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
+<span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--device<span class="w">        </span>device<span class="w">        </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">))</span><span class="s2">"</span>
 
+<span class="w">    </span><span class="c1"># The app recorded val_accuracy on its own row; re-emit it here so the</span>
+<span class="w">    </span><span class="c1"># objective also lives on the `train` row, where the sweep ranks it, ax reads</span>
+<span class="w">    </span><span class="c1"># it, and `inspect` joins on it.</span>
 <span class="w">    </span><span class="nv">acc</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>grep<span class="w"> </span>-oE<span class="w"> </span><span class="s1">'RESULT val_accuracy=[0-9.]+'</span><span class="w"> </span><span class="o">&lt;&lt;&lt;</span><span class="s2">"</span><span class="si">${</span><span class="nv">out</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-1<span class="w"> </span><span class="p">|</span><span class="w"> </span>cut<span class="w"> </span>-d<span class="o">=</span><span class="w"> </span>-f2<span class="k">)</span><span class="s2">"</span>
 <span class="w">    </span><span class="nb">knit_output</span><span class="w"> </span><span class="s2">"val_accuracy"</span><span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">acc</span><span class="k">:-</span><span class="nv">0</span><span class="si">}</span><span class="s2">"</span>
 <span class="o">}</span>
 <span class="nb">knit_done</span>
 
 <span class="c1"># --- App: cifar-cnn-train ---------------------------------------------------</span>
-<span class="c1"># The unit `knit run` launches: one `cifar-cnn train` on the assigned node. It</span>
-<span class="c1"># inherits the job's cnnenv setup, records val_accuracy on its own row, and prints</span>
-<span class="c1"># the metric line on stdout for the train job to read back.</span>
+<span class="c1"># The unit `knit run` places on a node: one `cifar-cnn train`. The train job</span>
+<span class="c1"># launches it (rather than calling cifar-cnn directly) so the work lands on the</span>
+<span class="c1"># node the scheduler --- or a pilot's daemon --- assigned to the job: a pilot</span>
+<span class="c1"># sub-job's body runs on the pilot's LAUNCH node, and only work launched through</span>
+<span class="c1"># `knit run` reaches the node set aside for it. It takes one rank, inherits the</span>
+<span class="c1"># job's cnnenv setup (so cifar-cnn is on PATH), records val_accuracy on its own</span>
+<span class="c1"># row, and prints the metric line on stdout for the job to read back.</span>
 <span class="nb">knit_register_app</span><span class="w"> </span><span class="s2">"cifar-cnn-train"</span><span class="w"> </span>_cifar_cnn_train_app<span class="w"> </span><span class="s2">"Train the CNN on the assigned node and record its accuracy."</span>
-<span class="nb">knit_with_required</span><span class="w"> </span><span class="s2">"model:string"</span><span class="w">   </span><span class="s2">"Absolute path for the trained model (the job supplies one)."</span>
-<span class="nb">knit_with_required</span><span class="w"> </span><span class="s2">"datadir:string"</span><span class="w"> </span><span class="s2">"Absolute path of the staged dataset directory."</span>
-<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"dataset:string"</span><span class="w">        </span><span class="s2">"cifar10"</span><span class="w"> </span><span class="s2">"Dataset loader (not searched)."</span>
-<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"num-blocks:integer"</span><span class="w">    </span><span class="s2">"3"</span><span class="w">       </span><span class="s2">"Convolution blocks."</span>
+<span class="nb">knit_with_required</span><span class="w"> </span><span class="s2">"model:string"</span><span class="w">           </span><span class="s2">"Absolute path for the trained model (the job supplies one)."</span>
+<span class="nb">knit_with_required</span><span class="w"> </span><span class="s2">"datadir:string"</span><span class="w">         </span><span class="s2">"Absolute path of the staged dataset directory."</span>
+<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"dataset:string"</span><span class="w">        </span><span class="s2">"cifar10"</span><span class="w"> </span><span class="s2">"Dataset to train on: cifar10 or cifar100."</span>
+<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"num-blocks:integer"</span><span class="w">    </span><span class="s2">"3"</span><span class="w">       </span><span class="s2">"Convolution blocks (max 5)."</span>
 <span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"base-channels:integer"</span><span class="w"> </span><span class="s2">"32"</span><span class="w">      </span><span class="s2">"Channels in the first block."</span>
 <span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"kernel-size:integer"</span><span class="w">   </span><span class="s2">"3"</span><span class="w">       </span><span class="s2">"Convolution kernel size."</span>
 <span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"dropout:real"</span><span class="w">          </span><span class="s2">"0.3"</span><span class="w">     </span><span class="s2">"Dropout before the classifier head."</span>
@@ -1641,14 +1956,16 @@ _train_job<span class="o">()</span><span class="w"> </span><span class="o">{</sp
 <span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"lr:real"</span><span class="w">               </span><span class="s2">"0.001"</span><span class="w">   </span><span class="s2">"Initial learning rate."</span>
 <span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"batch-size:integer"</span><span class="w">    </span><span class="s2">"128"</span><span class="w">     </span><span class="s2">"Mini-batch size."</span>
 <span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"epochs:integer"</span><span class="w">        </span><span class="s2">"3"</span><span class="w">       </span><span class="s2">"Training epochs."</span>
-<span class="nb">knit_with_output</span><span class="w">   </span><span class="s2">"val_accuracy:real"</span><span class="w"> </span><span class="s2">"Final-epoch validation accuracy (%)."</span>
+<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"device:device"</span><span class="w">         </span><span class="s2">"auto"</span><span class="w">    </span><span class="s2">"Requested compute device (</span><span class="k">$(</span><span class="nb">knit_enum_values</span><span class="w"> </span>device<span class="w"> </span><span class="s2">", "</span><span class="k">)</span><span class="s2">)."</span>
+<span class="nb">knit_with_output</span><span class="w">   </span><span class="s2">"val_accuracy:real"</span><span class="w"> </span><span class="s2">"Final-epoch validation accuracy (%)."</span><span class="w"> </span>--unset<span class="w"> </span><span class="s2">"0"</span>
 _cifar_cnn_train_app<span class="o">()</span><span class="w"> </span><span class="o">{</span>
 <span class="w">    </span><span class="c1"># Report where the launcher placed this rank (on stderr, so it stays out of</span>
 <span class="w">    </span><span class="c1"># the metric line the job captures on stdout).</span>
 <span class="w">    </span><span class="nb">printf</span><span class="w"> </span><span class="s1">'cifar-cnn-train running on host: %s\n'</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>hostname<span class="k">)</span><span class="s2">"</span><span class="w"> </span>&gt;<span class="p">&amp;</span><span class="m">2</span>
 
-<span class="w">    </span><span class="c1"># The program takes --residual as a bare flag, so its true/false value becomes</span>
-<span class="w">    </span><span class="c1"># the flag's presence or absence.</span>
+<span class="w">    </span><span class="c1"># Train, merging stderr into stdout and teeing to stderr so progress streams</span>
+<span class="w">    </span><span class="c1"># live while the full output is captured for parsing. --residual is a bare</span>
+<span class="w">    </span><span class="c1"># flag: its true/false becomes the flag's presence or absence.</span>
 <span class="w">    </span><span class="nb">local</span><span class="w"> </span>out<span class="w"> </span>acc
 <span class="w">    </span><span class="nv">out</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>cifar-cnn<span class="w"> </span>train<span class="w"> </span><span class="se">\</span>
 <span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--model<span class="w">         </span>model<span class="w">         </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
@@ -1663,6 +1980,7 @@ _cifar_cnn_train_app<span class="o">()</span><span class="w"> </span><span class
 <span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--lr<span class="w">            </span>lr<span class="w">            </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
 <span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--batch-size<span class="w">    </span>batch-size<span class="w">    </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
 <span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--epochs<span class="w">        </span>epochs<span class="w">        </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
+<span class="w">        </span><span class="k">$(</span><span class="nb">knit_forward_parameter_as</span><span class="w"> </span>--device<span class="w">        </span>device<span class="w">        </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="w"> </span><span class="se">\</span>
 <span class="w">        </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tee<span class="w"> </span>-a<span class="w"> </span>/dev/stderr<span class="k">)</span><span class="s2">"</span>
 
 <span class="w">    </span><span class="nv">acc</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>grep<span class="w"> </span>-oE<span class="w"> </span><span class="s1">'RESULT val_accuracy=[0-9.]+'</span><span class="w"> </span><span class="o">&lt;&lt;&lt;</span><span class="s2">"</span><span class="si">${</span><span class="nv">out</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-1<span class="w"> </span><span class="p">|</span><span class="w"> </span>cut<span class="w"> </span>-d<span class="o">=</span><span class="w"> </span>-f2<span class="k">)</span><span class="s2">"</span>
@@ -1673,9 +1991,11 @@ _cifar_cnn_train_app<span class="o">()</span><span class="w"> </span><span class
 
 <span class="c1"># --- Job: sweep-pilot -------------------------------------------------------</span>
 <span class="c1"># Drains a prepared sweep inside one allocation, resuming across walltime</span>
-<span class="c1"># windows: job reconcile -&gt; job reset -&gt; submit drain. The drain's --max-inflight</span>
-<span class="c1"># is sized to the pilot's node count (one single-node `train` per node) so the</span>
-<span class="c1"># whole allocation works at once instead of one job at a time.</span>
+<span class="c1"># windows: job reconcile -&gt; job reset -&gt; submit drain. All three are no-ops on a</span>
+<span class="c1"># clean first run, so the body behaves the same whether it starts or resumes a</span>
+<span class="c1"># sweep; to finish a sweep a kill cut short, submit the same pilot again. The</span>
+<span class="c1"># drain's --max-inflight is sized to the pilot's node count (one single-node</span>
+<span class="c1"># `train` per node) so the whole allocation works at once.</span>
 <span class="nb">knit_register_job</span><span class="w"> </span><span class="s2">"sweep-pilot"</span><span class="w"> </span>_sweep_pilot_job<span class="w"> </span><span class="s2">"Drain a prepared sweep inside one pilot allocation."</span>
 <span class="nb">knit_without_setup</span>
 <span class="nb">knit_with_pilot</span>
@@ -1705,6 +2025,36 @@ _tune_pilot_job<span class="o">()</span><span class="w"> </span><span class="o">
 <span class="o">}</span>
 <span class="nb">knit_done</span>
 
+<span class="c1"># --- Command: inspect -------------------------------------------------------</span>
+<span class="c1"># Rank a group's training runs by validation accuracy without a hand-written SQL</span>
+<span class="c1"># JOIN. `knit query graph` follows the provenance PATH instead: the `call` edge</span>
+<span class="c1"># from each group `jobs` row (submit's row, carrying the --group label) to the</span>
+<span class="c1"># `train` body row that recorded the parameters and val_accuracy. Binding the</span>
+<span class="c1"># edge as `c` lets the same query project computed columns too: `round()` tidies</span>
+<span class="c1"># `lr`, and the call edge's `end_time - start_time` is the run's wall-time in</span>
+<span class="c1"># seconds. (`group` is a SQL keyword, so it is backtick-quoted in the Cypher.)</span>
+<span class="c1"># START inspect</span>
+<span class="nb">knit_register</span><span class="w"> </span><span class="s2">"inspect"</span><span class="w"> </span>_inspect_cmd<span class="w"> </span><span class="s2">"Rank a group's training runs by validation accuracy."</span>
+<span class="nb">knit_with_optional</span><span class="w"> </span><span class="s2">"group:string"</span><span class="w"> </span><span class="s2">"tune"</span><span class="w"> </span><span class="s2">"Sweep group or campaign name to rank (e.g. grid, tune)."</span>
+_inspect_cmd<span class="o">()</span><span class="w"> </span><span class="o">{</span>
+<span class="w">    </span><span class="nb">local</span><span class="w"> </span>group
+<span class="w">    </span><span class="nv">group</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span><span class="nb">knit_get_parameter</span><span class="w"> </span>group<span class="w"> </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="k">)</span><span class="s2">"</span>
+<span class="w">    </span><span class="nb">knit</span><span class="w"> </span>query<span class="w"> </span>graph<span class="w"> </span>--format<span class="w"> </span>column<span class="w"> </span>--header<span class="w"> </span>--exec<span class="w"> </span><span class="s2">"</span>
+<span class="s2">        MATCH (j:jobs)-[c:call]-&gt;(t:train)</span>
+<span class="s2">        WHERE j.\`group\` = '</span><span class="si">${</span><span class="nv">group</span><span class="si">}</span><span class="s2">'</span>
+<span class="s2">        RETURN t.num_blocks   AS nb,</span>
+<span class="s2">               t.kernel_size   AS ks,</span>
+<span class="s2">               t.base_channels AS bc,</span>
+<span class="s2">               t.batch_size    AS bs,</span>
+<span class="s2">               t.activation    AS act,</span>
+<span class="s2">               round(t.lr, 4)  AS lr,</span>
+<span class="s2">               t.val_accuracy  AS acc,</span>
+<span class="s2">               round(c.end_time - c.start_time, 1) AS secs</span>
+<span class="s2">        ORDER BY t.val_accuracy DESC"</span>
+<span class="o">}</span>
+<span class="nb">knit_done</span>
+<span class="c1"># END inspect</span>
+
 <span class="nb">knit</span><span class="w"> </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span>
 </pre></div>
 </div>
@@ -1715,7 +2065,7 @@ environment, run the grid, run the Bayesian campaign, and read the result. Start
 by provisioning the experiment, fetching the data, and building the environment:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>./exp.sh<span class="w"> </span>bootstrap<span class="w">  </span><span class="c1"># on a cluster, add --profile &lt;machine&gt;</span>
 <span class="gp">$ </span>./exp.sh<span class="w"> </span>fetch<span class="w"> </span>--name<span class="w"> </span>cifar<span class="w"> </span>--<span class="w"> </span>cifar<span class="w"> </span>--uncompress
-<span class="gp">$ </span>./exp.sh<span class="w"> </span>setup<span class="w"> </span>--name<span class="w"> </span>cnnenv<span class="w"> </span>--<span class="w"> </span>cnnenv
+<span class="gp">$ </span>./exp.sh<span class="w"> </span>setup<span class="w"> </span>--name<span class="w"> </span>cnnenv<span class="w"> </span>--<span class="w"> </span>cnnenv-cpu<span class="w">   </span><span class="c1"># or -cuda / -xpu; see the appendix</span>
 </pre></div>
 </div>
 <p><strong>The grid sweep.</strong> Prepare the product once, then drain it. The grid can be run
@@ -1769,6 +2119,145 @@ way):</p>
 (no <code class="docutils literal notranslate"><span class="pre">--backend</span></code>) freezes the local backend and <code class="docutils literal notranslate"><span class="pre">submit</span> <span class="pre">drain</span></code> /
 <code class="docutils literal notranslate"><span class="pre">ax</span> <span class="pre">optimize</span></code> run the jobs directly on the one host. The experiment script never
 changes — only whether you route the work through a pilot does.</p>
+</section>
+<section id="appendix-setups-for-real-machines">
+<span id="tutorial-part3-setups"></span><h2>Appendix: setups for real machines<a class="headerlink" href="#appendix-setups-for-real-machines" title="Link to this heading">#</a></h2>
+<p>The listing above builds the environment with one of three <code class="docutils literal notranslate"><span class="pre">cnnenv</span></code> setups,
+chosen to match the machine’s accelerator. Only <em>where PyTorch comes from</em>
+changes between machines — a CPU wheel on a login node, a CUDA wheel on an
+NVIDIA node, or the vendor XPU build on an Intel GPU node; the program, the job,
+the sweep, and the campaign are identical everywhere.</p>
+<p>Two of the three setups are <strong>hermetic</strong>: <code class="docutils literal notranslate"><span class="pre">&#64;with_uv_env</span></code> takes an inline
+<code class="docutils literal notranslate"><span class="pre">pyproject</span></code> and uv resolves the whole stack — <code class="docutils literal notranslate"><span class="pre">cifar-cnn</span></code> included — on a
+managed Python it downloads itself, so nothing depends on the system interpreter.
+The <code class="docutils literal notranslate"><span class="pre">[[tool.uv.index]]</span></code> block pins <code class="docutils literal notranslate"><span class="pre">torch</span></code> and <code class="docutils literal notranslate"><span class="pre">torchvision</span></code> to a specific
+PyTorch wheel index, and that one line is the only difference between the CPU and
+NVIDIA builds:</p>
+<div class="sd-tab-set docutils">
+<input checked="checked" id="sd-tab-item-16" name="sd-tab-set-8" type="radio">
+<label aria-controls="sd-tab-item-16-content" class="sd-tab-label" data-sync-group="tab" data-sync-id="knit-short" for="sd-tab-item-16">
+Shorthand</label><div class="sd-tab-content docutils" id="sd-tab-item-16-content">
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nd">@setup</span><span class="w"> </span><span class="s2">"cnnenv-cpu"</span><span class="w"> </span><span class="s2">"cifar-cnn in a hermetic uv env with CPU PyTorch (wheel index)."</span>
+<span class="nd">@with_uv_env</span><span class="w"> </span><span class="s">&lt;&lt;'TOML'</span>
+<span class="s">[project]</span>
+<span class="s">name = "cnnenv"</span>
+<span class="s">version = "0.0.0"</span>
+<span class="s">requires-python = "&gt;=3.11"</span>
+<span class="s">dependencies = [</span>
+<span class="s">    "torch",</span>
+<span class="s">    "torchvision",</span>
+<span class="s">    "pillow",</span>
+<span class="s">    "cifar-cnn @ git+https://github.com/knit-sh/image-classifier-example.git@v1.0.0",</span>
+<span class="s">]</span>
+
+<span class="s">[tool.uv.sources]</span>
+<span class="s">torch = { index = "pytorch" }</span>
+<span class="s">torchvision = { index = "pytorch" }</span>
+
+<span class="s">[[tool.uv.index]]</span>
+<span class="s">name = "pytorch"</span>
+<span class="s">url = "https://download.pytorch.org/whl/cpu"</span>
+<span class="s">explicit = true</span>
+<span class="s">TOML</span>
+<span class="nd">@provides_setup_role</span><span class="w"> </span><span class="s2">"cnnenv"</span>
+_cnnenv_cpu_setup<span class="o">()</span><span class="w"> </span><span class="o">{</span><span class="w"> </span><span class="nb">knit_setup_env_set</span><span class="w"> </span>TMPDIR<span class="w"> </span>/tmp<span class="p">;</span><span class="w"> </span><span class="o">}</span>
+<span class="nd">@done</span>
+</pre></div>
+</div>
+</div>
+<input id="sd-tab-item-17" name="sd-tab-set-8" type="radio">
+<label aria-controls="sd-tab-item-17-content" class="sd-tab-label" data-sync-group="tab" data-sync-id="knit-long" for="sd-tab-item-17">
+Long form</label><div class="sd-tab-content docutils" id="sd-tab-item-17-content">
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">knit_register_setup</span><span class="w"> </span><span class="s2">"cnnenv-cpu"</span><span class="w"> </span>_cnnenv_cpu_setup<span class="w"> </span><span class="s2">"cifar-cnn in a hermetic uv env with CPU PyTorch (wheel index)."</span>
+<span class="nd">@with_uv_env</span><span class="w"> </span><span class="s">&lt;&lt;'TOML'</span>
+<span class="s">[project]</span>
+<span class="s">name = "cnnenv"</span>
+<span class="s">version = "0.0.0"</span>
+<span class="s">requires-python = "&gt;=3.11"</span>
+<span class="s">dependencies = [</span>
+<span class="s">    "torch",</span>
+<span class="s">    "torchvision",</span>
+<span class="s">    "pillow",</span>
+<span class="s">    "cifar-cnn @ git+https://github.com/knit-sh/image-classifier-example.git@v1.0.0",</span>
+<span class="s">]</span>
+
+<span class="s">[tool.uv.sources]</span>
+<span class="s">torch = { index = "pytorch" }</span>
+<span class="s">torchvision = { index = "pytorch" }</span>
+
+<span class="s">[[tool.uv.index]]</span>
+<span class="s">name = "pytorch"</span>
+<span class="s">url = "https://download.pytorch.org/whl/cpu"</span>
+<span class="s">explicit = true</span>
+<span class="s">TOML</span>
+<span class="nb">knit_provides_setup_role</span><span class="w"> </span><span class="s2">"cnnenv"</span>
+_cnnenv_cpu_setup<span class="o">()</span><span class="w"> </span><span class="o">{</span><span class="w"> </span><span class="nb">knit_setup_env_set</span><span class="w"> </span>TMPDIR<span class="w"> </span>/tmp<span class="p">;</span><span class="w"> </span><span class="o">}</span>
+<span class="nb">knit_done</span>
+</pre></div>
+</div>
+</div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">cnnenv-cuda</span></code> is the same <code class="docutils literal notranslate"><span class="pre">pyproject</span></code> with the CUDA wheel index
+(<code class="docutils literal notranslate"><span class="pre">.../whl/cu121</span></code>) in place of <code class="docutils literal notranslate"><span class="pre">.../whl/cpu</span></code>, so it is not repeated here.</p>
+<p>A hermetic environment is the wrong tool when the machine already ships a tuned
+PyTorch in a site module that a PyPI wheel would bypass. Aurora is one such
+machine: its <code class="docutils literal notranslate"><span class="pre">frameworks</span></code> module provides an Intel-XPU torch. There the setup
+is <strong>layered</strong> instead — <code class="docutils literal notranslate"><span class="pre">&#64;with_uv_layered</span></code> builds the virtual environment
+against that module’s Python (<code class="docutils literal notranslate"><span class="pre">--system-site-packages</span></code>), and
+<code class="docutils literal notranslate"><span class="pre">&#64;with_uv_no_deps</span></code> installs <code class="docutils literal notranslate"><span class="pre">cifar-cnn</span></code> without pulling a PyPI torch over the
+module’s build:</p>
+<div class="sd-tab-set docutils">
+<input checked="checked" id="sd-tab-item-18" name="sd-tab-set-9" type="radio">
+<label aria-controls="sd-tab-item-18-content" class="sd-tab-label" data-sync-group="tab" data-sync-id="knit-short" for="sd-tab-item-18">
+Shorthand</label><div class="sd-tab-content docutils" id="sd-tab-item-18-content">
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nd">@setup</span><span class="w"> </span><span class="s2">"cnnenv-xpu"</span><span class="w"> </span><span class="s2">"cifar-cnn layered on the Aurora frameworks module (Intel XPU)."</span>
+<span class="nd">@with_uv_specs</span><span class="w"> </span><span class="s2">"cifar-cnn @ git+https://github.com/knit-sh/image-classifier-example.git@v1.0.0"</span>
+<span class="nd">@with_uv_layered</span>
+<span class="nd">@with_uv_no_deps</span>
+<span class="nd">@provides_setup_role</span><span class="w"> </span><span class="s2">"cnnenv"</span>
+_cnnenv_xpu_setup<span class="o">()</span><span class="w"> </span><span class="o">{</span><span class="w"> </span><span class="nb">knit_setup_env_set</span><span class="w"> </span>TMPDIR<span class="w"> </span>/tmp<span class="p">;</span><span class="w"> </span><span class="o">}</span>
+<span class="nd">@done</span>
+</pre></div>
+</div>
+</div>
+<input id="sd-tab-item-19" name="sd-tab-set-9" type="radio">
+<label aria-controls="sd-tab-item-19-content" class="sd-tab-label" data-sync-group="tab" data-sync-id="knit-long" for="sd-tab-item-19">
+Long form</label><div class="sd-tab-content docutils" id="sd-tab-item-19-content">
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">knit_register_setup</span><span class="w"> </span><span class="s2">"cnnenv-xpu"</span><span class="w"> </span>_cnnenv_xpu_setup<span class="w"> </span><span class="s2">"cifar-cnn layered on the Aurora frameworks module (Intel XPU)."</span>
+<span class="nd">@with_uv_specs</span><span class="w"> </span><span class="s2">"cifar-cnn @ git+https://github.com/knit-sh/image-classifier-example.git@v1.0.0"</span>
+<span class="nd">@with_uv_layered</span>
+<span class="nd">@with_uv_no_deps</span>
+<span class="nb">knit_provides_setup_role</span><span class="w"> </span><span class="s2">"cnnenv"</span>
+_cnnenv_xpu_setup<span class="o">()</span><span class="w"> </span><span class="o">{</span><span class="w"> </span><span class="nb">knit_setup_env_set</span><span class="w"> </span>TMPDIR<span class="w"> </span>/tmp<span class="p">;</span><span class="w"> </span><span class="o">}</span>
+<span class="nb">knit_done</span>
+</pre></div>
+</div>
+</div>
+</div>
+<p>All three pin <code class="docutils literal notranslate"><span class="pre">TMPDIR</span></code> to the node-local <code class="docutils literal notranslate"><span class="pre">/tmp</span></code> for the AF_UNIX reason noted
+in Step 1, and all three declare the same role with
+<code class="docutils literal notranslate"><span class="pre">&#64;provides_setup_role</span> <span class="pre">&quot;cnnenv&quot;</span></code>. That shared role is what makes the three setups
+interchangeable. A job usually
+pins one exact setup <em>type</em> — <code class="docutils literal notranslate"><span class="pre">&#64;with_setup</span> <span class="pre">&quot;cnnenv-cuda&quot;</span></code> would accept only a
+<code class="docutils literal notranslate"><span class="pre">cnnenv-cuda</span></code> instance, which would force a different <code class="docutils literal notranslate"><span class="pre">train</span></code> job per machine.
+Instead <code class="docutils literal notranslate"><span class="pre">train</span></code> requires the <em>role</em>, and it does so with the very same
+<code class="docutils literal notranslate"><span class="pre">&#64;with_setup</span> <span class="pre">&quot;cnnenv&quot;</span></code> line it has carried since Step 1. In Step 1 <code class="docutils literal notranslate"><span class="pre">cnnenv</span></code>
+was a setup <em>type</em>; here it is a <em>role</em> that three setups provide.
+<code class="docutils literal notranslate"><span class="pre">&#64;with_setup</span></code> matches either: it accepts any instance whose type <strong>is</strong>
+<code class="docutils literal notranslate"><span class="pre">cnnenv</span></code> <em>or</em> which <strong>provides the</strong> <code class="docutils literal notranslate"><span class="pre">cnnenv</span></code> <strong>role</strong>. The job declaration is
+untouched, yet it now runs under whichever of the three a machine built.</p>
+<p>The portability story is then one setup choice per site: build the type that fits
+the machine, name the instance <code class="docutils literal notranslate"><span class="pre">cnnenv</span></code>, and every <code class="docutils literal notranslate"><span class="pre">--setup</span> <span class="pre">cnnenv</span></code> downstream
+is unchanged —</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>./exp.sh<span class="w"> </span>setup<span class="w"> </span>--name<span class="w"> </span>cnnenv<span class="w"> </span>--<span class="w"> </span>cnnenv-cpu<span class="w">    </span><span class="c1"># laptop / CPU login node</span>
+<span class="gp">$ </span>./exp.sh<span class="w"> </span>setup<span class="w"> </span>--name<span class="w"> </span>cnnenv<span class="w"> </span>--<span class="w"> </span>cnnenv-cuda<span class="w">   </span><span class="c1"># NVIDIA GPU node</span>
+<span class="gp">$ </span>./exp.sh<span class="w"> </span>setup<span class="w"> </span>--name<span class="w"> </span>cnnenv<span class="w"> </span>--<span class="w"> </span>cnnenv-xpu<span class="w">    </span><span class="c1"># Intel GPU node (Aurora)</span>
+</pre></div>
+</div>
+<p>— while the <code class="docutils literal notranslate"><span class="pre">train</span></code> job, the sweep, and the campaign stay the same across all
+of them. Provenance still records the concrete instance that ran, not the role, so
+a reproducer always sees the real environment. The <em>Provide a setup role</em> recipe
+in the Stitch Guide covers the general pattern.</p>
 </section>
 </section>
 
@@ -1830,6 +2319,7 @@ changes — only whether you route the work through a pilot does.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#step-8-when-the-grid-explodes-bayesian-optimization">Step 8 — When the grid explodes: Bayesian optimization</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#step-9-state-the-finding">Step 9 — State the finding</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-complete-experiment-part-iii">The complete experiment (Part III)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#appendix-setups-for-real-machines">Appendix: setups for real machines</a></li>
 </ul>
   </nav></div>
 

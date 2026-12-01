@@ -622,6 +622,7 @@
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#c.KNIT_PILOT_SOCK"><code class="docutils literal notranslate"><span class="pre">KNIT_PILOT_SOCK</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#c.KNIT_RESOURCE_EXPECTED_CHECKSUM"><code class="docutils literal notranslate"><span class="pre">KNIT_RESOURCE_EXPECTED_CHECKSUM</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#c.KNIT_RESOURCE_PREFIX"><code class="docutils literal notranslate"><span class="pre">KNIT_RESOURCE_PREFIX</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#c.KNIT_SCRIPT_DIR"><code class="docutils literal notranslate"><span class="pre">KNIT_SCRIPT_DIR</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#c.KNIT_SCRIPT_NAME"><code class="docutils literal notranslate"><span class="pre">KNIT_SCRIPT_NAME</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#c.KNIT_SCRIPT_PATH"><code class="docutils literal notranslate"><span class="pre">KNIT_SCRIPT_PATH</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#c.KNIT_SETUP_PREFIX"><code class="docutils literal notranslate"><span class="pre">KNIT_SETUP_PREFIX</span></code></a></li>
@@ -3117,6 +3118,13 @@ knit_done
 </dd></dl>
 
 <dl class="c var">
+<dt class="sig sig-object c" id="c.KNIT_SCRIPT_DIR">
+<span class="target" id="global_8sh_1a0f4df415203e81d6a4263d2a81b23f75"></span><span class="n"><span class="pre">ExportedString</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">KNIT_SCRIPT_DIR</span></span></span><a class="headerlink" href="#c.KNIT_SCRIPT_DIR" title="Link to this definition">#</a><br /></dt>
+<dd><p>Absolute directory of the experiment script AS INVOKED, with the script's own final symlink left unresolved (only the directory path is canonicalized). This is the directory a re-executed experiment cd's into so a bare <code class="docutils literal notranslate"><span class="pre">source</span> <span class="pre">knit.sh</span></code> resolves, and it is deliberately NOT <code class="docutils literal notranslate"><span class="pre">dirname</span> <a class="reference internal" href="#global_8sh_1aec4692f997d13a43ab388e1afb7c66be"><span class="std std-ref"><span class="pre">KNIT_SCRIPT_PATH</span></span></a></code>: that path is realpath-resolved, so when the experiment is launched through a symlink (e.g. examples/&lt;x&gt;/exp.sh -&gt; the tutorial source under docs/source/_code), its resolved directory is the symlink target's directory, which need not hold knit.sh. The symlink's own directory does (knit.sh sits beside exp.sh), so the cd must use the as-invoked location.</p>
+<p>EXPORTED and honored-if-inherited so it survives every re-entry. A re-executed experiment is invoked by its resolved path (KNIT_SCRIPT_PATH), so its own $0 is the symlink target — recomputing from that would wrongly yield the target's directory. Carrying the original value through the environment (the job script exports it; nested <code class="docutils literal notranslate"><a class="reference internal" href="#main_8sh_1a729318cc83f92a48e5591a721e5b2b42"><span class="std std-ref"><span class="pre">knit</span></span></a> <span class="pre">run</span></code> / drain re-entries inherit it) keeps every level pointed at the directory that actually holds knit.sh. Captured at load time, before any cd, only when not already set by an outer invocation. </p>
+</dd></dl>
+
+<dl class="c var">
 <dt class="sig sig-object c" id="c.KNIT_SCRIPT_NAME">
 <span class="target" id="global_8sh_1af35f8eca87904554a0b2a7272b549de5"></span><span class="n"><span class="pre">String</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">KNIT_SCRIPT_NAME</span></span></span><a class="headerlink" href="#c.KNIT_SCRIPT_NAME" title="Link to this definition">#</a><br /></dt>
 <dd><p>Base name (without directories) of the experiment script that sourced knit.sh. Useful for constructing user-facing messages. </p>
@@ -3358,6 +3366,7 @@ knit_done
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#c.KNIT_PILOT_SOCK"><code class="docutils literal notranslate"><span class="pre">KNIT_PILOT_SOCK</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#c.KNIT_RESOURCE_EXPECTED_CHECKSUM"><code class="docutils literal notranslate"><span class="pre">KNIT_RESOURCE_EXPECTED_CHECKSUM</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#c.KNIT_RESOURCE_PREFIX"><code class="docutils literal notranslate"><span class="pre">KNIT_RESOURCE_PREFIX</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#c.KNIT_SCRIPT_DIR"><code class="docutils literal notranslate"><span class="pre">KNIT_SCRIPT_DIR</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#c.KNIT_SCRIPT_NAME"><code class="docutils literal notranslate"><span class="pre">KNIT_SCRIPT_NAME</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#c.KNIT_SCRIPT_PATH"><code class="docutils literal notranslate"><span class="pre">KNIT_SCRIPT_PATH</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#c.KNIT_SETUP_PREFIX"><code class="docutils literal notranslate"><span class="pre">KNIT_SETUP_PREFIX</span></code></a></li>
