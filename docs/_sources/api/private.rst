@@ -1320,6 +1320,9 @@ Functions
 .. doxygenfunction:: _knit_job_cancel
    :project: knit
 
+.. doxygenfunction:: _knit_job_cancel_apply
+   :project: knit
+
 .. doxygenfunction:: _knit_job_dir
    :project: knit
 

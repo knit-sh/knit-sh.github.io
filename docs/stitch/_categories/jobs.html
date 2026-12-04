@@ -1024,6 +1024,15 @@ the job’s compute-side handler records the <code class="docutils literal notra
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>./exp.sh<span class="w"> </span>job<span class="w"> </span>cancel<span class="w"> </span>--id<span class="w"> </span><span class="s2">"</span><span class="nv">$id</span><span class="s2">"</span>
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">job</span> <span class="pre">cancel</span></code> also cancels in bulk: instead of <code class="docutils literal notranslate"><span class="pre">--id</span></code> give <code class="docutils literal notranslate"><span class="pre">--group</span></code> or
+<code class="docutils literal notranslate"><span class="pre">--type</span></code> to stop every job in a group or of a given job type at once — handy
+for undoing a whole <code class="docutils literal notranslate"><span class="pre">sweep</span></code> or <code class="docutils literal notranslate"><span class="pre">prepare</span></code> batch. Prepared jobs are removed,
+still-running ones are cancelled through the scheduler, and already-finished jobs
+are skipped. At least one selector is required, so a bare <code class="docutils literal notranslate"><span class="pre">job</span> <span class="pre">cancel</span></code> never
+touches the whole queue by accident:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>./exp.sh<span class="w"> </span>job<span class="w"> </span>cancel<span class="w"> </span>--group<span class="w"> </span>sweep-run
+</pre></div>
+</div>
 <p>To run a job again with exactly the same inputs, use <code class="docutils literal notranslate"><span class="pre">job</span> <span class="pre">resubmit</span></code>. Knit reads
 the old job’s recorded submission options (setup, nodes, walltime, …) and its
 job parameters from the database and reconstructs an equivalent <code class="docutils literal notranslate"><span class="pre">submit</span></code>

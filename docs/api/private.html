@@ -991,6 +991,7 @@
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#job-cli-sh">job_cli.sh</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id32">Functions</a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_job_cancel"><code class="docutils literal notranslate"><span class="pre">_knit_job_cancel()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_job_cancel_apply"><code class="docutils literal notranslate"><span class="pre">_knit_job_cancel_apply()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_job_dir"><code class="docutils literal notranslate"><span class="pre">_knit_job_dir()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_job_discover"><code class="docutils literal notranslate"><span class="pre">_knit_job_discover()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_job_follow_file"><code class="docutils literal notranslate"><span class="pre">_knit_job_follow_file()</span></code></a></li>
@@ -6821,10 +6822,33 @@ compatibility guarantee.</p>
 <dl class="c function">
 <dt class="sig sig-object c" id="c._knit_job_cancel">
 <span class="target" id="job__cli_8sh_1a5fa67750518f92e34eedf69e160adf3c"></span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">_knit_job_cancel</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#c._knit_job_cancel" title="Link to this definition">#</a><br /></dt>
-<dd><p>Cancel a job that is still running by asking its scheduler backend to terminate it, then recording the job's row as &quot;killed&quot;. The backend job id is read from the job directory's .job.id (as <code class="docutils literal notranslate"><span class="pre">job</span> <span class="pre">wait</span></code> does) and handed to the backend's cancel primitive (local -&gt; kill, slurm -&gt; scancel, pbs -&gt; qdel).</p>
-<p>A prepared job (state &quot;prepared&quot;) was never dispatched, so there is no scheduler job to cancel: it is simply removed (row, job directory, and any --name alias), the same teardown as a rejected submission. That branch runs before the .job.id lookup, since a prepared job has no launcher id.</p>
-<p>Cancelling a job that has already reached a terminal state (completed or killed) is a no-op with an informational message. An unknown id is fatal, and a still-running job whose .job.id is missing errors rather than reporting a cancellation that did not happen.</p>
-<p>The compute side may also record &quot;killed&quot; via its pre-termination signal trap, but the row is updated here as well so it stays consistent for backends or races where that handler never runs (e.g. a hard kill, or a remote node whose write has not yet landed). </p>
+<dd><p>Entry point for the <code class="docutils literal notranslate"><span class="pre">job</span> <span class="pre">cancel</span></code> CLI command. Cancel one or many jobs selected by the id / group / type selectors (AND-ed): a prepared job is removed, an active job (submitted/submitting/running) is terminated through its scheduler backend and recorded &quot;killed&quot;, and an already-terminal job is skipped. The actual work is done by the shared worker _knit_job_cancel_apply.</p>
+<p>At least one selector must be given: a bare <code class="docutils literal notranslate"><span class="pre">job</span> <span class="pre">cancel</span></code> would otherwise match every job, so it is refused rather than silently erasing the whole queue. An empty match (e.g. a group with no jobs, or an unknown id) is a no-op, not an error, mirroring <code class="docutils literal notranslate"><span class="pre">job</span> <span class="pre">reset</span></code> / <code class="docutils literal notranslate"><span class="pre">job</span> <span class="pre">reconcile</span></code>.</p>
+<p>Usage: <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">./</span><span class="n">exp</span><span class="o">.</span><span class="n">sh</span> <span class="n">job</span> <span class="n">cancel</span> <span class="p">[</span><span class="o">--</span><span class="nb">id</span> <span class="o">&lt;</span><span class="n">uuid</span><span class="o">&gt;</span><span class="p">]</span> <span class="p">[</span><span class="o">--</span><span class="n">group</span> <span class="o">&lt;</span><span class="n">g</span><span class="o">&gt;</span><span class="p">]</span> <span class="p">[</span><span class="o">--</span><span class="nb">type</span> <span class="o">&lt;</span><span class="n">job</span><span class="o">&gt;</span><span class="p">]</span>
+</pre></div>
+</div>
+</p>
+</dd></dl>
+
+<dl class="c function">
+<dt class="sig sig-object c" id="c._knit_job_cancel_apply">
+<span class="target" id="job__cli_8sh_1a95483bc37bc1c544794295a4af19db72"></span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">_knit_job_cancel_apply</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#c._knit_job_cancel_apply" title="Link to this definition">#</a><br /></dt>
+<dd><p>Shared worker behind <code class="docutils literal notranslate"><span class="pre">job</span> <span class="pre">cancel</span></code>. Cancel every job matching the optional selectors (id / group / job-type, AND-ed) whichever lifecycle state it is in, routing each row by that state:<ul class="simple">
+<li><p>prepared: never dispatched, so there is no scheduler job to cancel; it is simply removed (row, job directory, and any --name alias) via _knit_prepare_remove, the same teardown as a rejected submission.</p></li>
+<li><p>submitted / submitting / running: an active job, cancelled through its scheduler backend. The backend job id is read from the job directory's .job.id (as <code class="docutils literal notranslate"><span class="pre">job</span> <span class="pre">wait</span></code> does) and handed to the backend's cancel primitive (local -&gt; kill, slurm -&gt; scancel, pbs -&gt; qdel); the row is then recorded as &quot;killed&quot;. The compute side may also record &quot;killed&quot; via its pre-termination signal trap, but the row is updated here as well so it stays consistent for backends or races where that handler never runs (a hard kill, or a remote node whose write has not yet landed). An active row whose .job.id is missing cannot be cancelled: it is warned about and left unchanged, so one bad row does not abort a bulk cancel.</p></li>
+<li><p>completed / failed / killed: already terminal, nothing to cancel; skipped.</p></li>
+</ul>
+</p>
+<p>Each prepared id removed and active id cancelled is printed to stdout (in rowid order), and a one-line summary goes to stderr. Cancelling nothing is not an error (an empty match simply reports zero).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>sel_id</strong> -- <strong>[in]</strong> Optional job UUID to match (empty means any). </p></li>
+<li><p><strong>sel_group</strong> -- <strong>[in]</strong> Optional group to match (empty means any). </p></li>
+<li><p><strong>sel_type</strong> -- <strong>[in]</strong> Optional job type (the &quot;job&quot; column) to match (empty means any). </p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="c function">
@@ -13058,6 +13082,7 @@ Fatal when the source is not a readable file (piped/eval'd script), and when nei
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#job-cli-sh">job_cli.sh</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id32">Functions</a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_job_cancel"><code class="docutils literal notranslate"><span class="pre">_knit_job_cancel()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_job_cancel_apply"><code class="docutils literal notranslate"><span class="pre">_knit_job_cancel_apply()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_job_dir"><code class="docutils literal notranslate"><span class="pre">_knit_job_dir()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_job_discover"><code class="docutils literal notranslate"><span class="pre">_knit_job_discover()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_job_follow_file"><code class="docutils literal notranslate"><span class="pre">_knit_job_follow_file()</span></code></a></li>
