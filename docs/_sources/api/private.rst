@@ -1995,6 +1995,9 @@ Functions
 .. doxygenfunction:: _knit_remove_check_terminal_jobs
    :project: knit
 
+.. doxygenfunction:: _knit_remove_claim
+   :project: knit
+
 .. doxygenfunction:: _knit_remove_closure_downward
    :project: knit
 
