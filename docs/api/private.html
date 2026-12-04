@@ -915,6 +915,7 @@
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#global-sh">global.sh</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id26">Functions</a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_brand_color"><code class="docutils literal notranslate"><span class="pre">_knit_brand_color()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_process_is_db_silent"><code class="docutils literal notranslate"><span class="pre">_knit_process_is_db_silent()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_stdout_is_terminal"><code class="docutils literal notranslate"><span class="pre">_knit_stdout_is_terminal()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_terminal_width"><code class="docutils literal notranslate"><span class="pre">_knit_terminal_width()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_truecolor"><code class="docutils literal notranslate"><span class="pre">_knit_truecolor()</span></code></a></li>
@@ -924,6 +925,7 @@
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._KNIT_BRAND_FALLBACK"><code class="docutils literal notranslate"><span class="pre">_KNIT_BRAND_FALLBACK</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._KNIT_BRAND_TRUECOLOR"><code class="docutils literal notranslate"><span class="pre">_KNIT_BRAND_TRUECOLOR</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._KNIT_COLORS"><code class="docutils literal notranslate"><span class="pre">_KNIT_COLORS</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._KNIT_DB_SILENT"><code class="docutils literal notranslate"><span class="pre">_KNIT_DB_SILENT</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._KNIT_IS_BOOTSTRAPPING"><code class="docutils literal notranslate"><span class="pre">_KNIT_IS_BOOTSTRAPPING</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._KNIT_ON_FATAL"><code class="docutils literal notranslate"><span class="pre">_KNIT_ON_FATAL</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._KNIT_SCRIPT_ARGV"><code class="docutils literal notranslate"><span class="pre">_KNIT_SCRIPT_ARGV</span></code></a></li>
@@ -6303,6 +6305,15 @@ compatibility guarantee.</p>
 </dd></dl>
 
 <dl class="c function">
+<dt class="sig sig-object c" id="c._knit_process_is_db_silent">
+<span class="target" id="global_8sh_1aead7eb8e1a5d90bae90b7f1cd370f088"></span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">_knit_process_is_db_silent</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#c._knit_process_is_db_silent" title="Link to this definition">#</a><br /></dt>
+<dd><p>Return success (0) when this process is &quot;database-silent&quot; — a non-primary MPI rank that must perform no database access at all, not even a read (see the rank-db-silence design) — and failure (1) when it is primary and keeps full access.</p>
+<p>The decision is made from the launcher-native rank variables, by the same precedence as _knit_run_normalize_mpi_env:</p>
+<p>OMPI_COMM_WORLD_RANK -&gt; PMI_RANK -&gt; SLURM_PROCID -&gt; PALS_RANKID -&gt; FLUX_TASK_RANK</p>
+<p>A process is silent when the first of these that is set to a non-empty value holds a value other than &quot;0&quot;. When none is set (the login node, the <code class="docutils literal notranslate"><a class="reference internal" href="public.html#main_8sh_1a729318cc83f92a48e5591a721e5b2b42"><span class="std std-ref"><span class="pre">knit</span></span></a> <span class="pre">run</span></code> dispatcher, the <code class="docutils literal notranslate"><span class="pre">none</span></code> launcher, a single-rank run) or the resolved value is &quot;0&quot; (rank 0), the process is primary. The result is cached in _KNIT_DB_SILENT so the resolution happens once per process; this must be knowable during <code class="docutils literal notranslate"><span class="pre">source</span></code> (before KNIT_MPI_RANK exists), so it reads the launcher's own variables rather than knit's normalized ones. </p>
+</dd></dl>
+
+<dl class="c function">
 <dt class="sig sig-object c" id="c._knit_stdout_is_terminal">
 <span class="target" id="global_8sh_1a7ef951905b6bd8ae2e64ab9bb7fe2128"></span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">_knit_stdout_is_terminal</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#c._knit_stdout_is_terminal" title="Link to this definition">#</a><br /></dt>
 <dd><p>Return success when standard output is a terminal. Factored into its own function so callers that colorize or wrap output based on the terminal (e.g. &quot;--help&quot; highlighting and describe) can stub it in tests to force the terminal path on or off deterministically. </p>
@@ -6348,6 +6359,12 @@ compatibility guarantee.</p>
 <span class="target" id="global_8sh_1ac28d33838b1afe64feb978d7397ccc3d"></span><span class="n"><span class="pre">AssociativeArray</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">_KNIT_COLORS</span></span></span><a class="headerlink" href="#c._KNIT_COLORS" title="Link to this definition">#</a><br /></dt>
 <dd><p>Associative array mapping color and style names to their ANSI escape sequences. Use these to colorize terminal output. The &quot;reset&quot; entry clears all active attributes.</p>
 <p>Foreground colors: black, red, green, yellow, blue, magenta, cyan, white, bright_black, bright_red, bright_green, bright_yellow, bright_blue, bright_magenta, bright_cyan, bright_white. Background colors: bg_black, bg_red, bg_green, bg_yellow, bg_blue, bg_magenta, bg_cyan, bg_white, bg_bright_black, bg_bright_red, bg_bright_green, bg_bright_yellow, bg_bright_blue, bg_bright_magenta, bg_bright_cyan, bg_bright_white. Styles: bold, dim, italic, underline, blink, reverse, hidden, strikethrough. </p>
+</dd></dl>
+
+<dl class="c var">
+<dt class="sig sig-object c" id="c._KNIT_DB_SILENT">
+<span class="target" id="global_8sh_1a2aea02a8dececc34fb55af5f78e972c5"></span><span class="n"><span class="pre">String</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">_KNIT_DB_SILENT</span></span></span><a class="headerlink" href="#c._KNIT_DB_SILENT" title="Link to this definition">#</a><br /></dt>
+<dd><p>Process-level cache for <a class="reference internal" href="#global_8sh_1aead7eb8e1a5d90bae90b7f1cd370f088"><span class="std std-ref">_knit_process_is_db_silent()</span></a>: &quot;yes&quot; when this process is a non-primary MPI rank that must not touch the database, &quot;no&quot; when it is primary (the login node, the <code class="docutils literal notranslate"><a class="reference internal" href="public.html#main_8sh_1a729318cc83f92a48e5591a721e5b2b42"><span class="std std-ref"><span class="pre">knit</span></span></a> <span class="pre">run</span></code> dispatcher, rank 0, or a single-rank run). Empty means &quot;not yet resolved&quot;. A test resets it to &quot;&quot; to force the resolver to re-evaluate after changing the launcher rank variables. </p>
 </dd></dl>
 
 <dl class="c var">
@@ -13006,6 +13023,7 @@ Fatal when the source is not a readable file (piped/eval'd script), and when nei
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#global-sh">global.sh</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id26">Functions</a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_brand_color"><code class="docutils literal notranslate"><span class="pre">_knit_brand_color()</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_process_is_db_silent"><code class="docutils literal notranslate"><span class="pre">_knit_process_is_db_silent()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_stdout_is_terminal"><code class="docutils literal notranslate"><span class="pre">_knit_stdout_is_terminal()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_terminal_width"><code class="docutils literal notranslate"><span class="pre">_knit_terminal_width()</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._knit_truecolor"><code class="docutils literal notranslate"><span class="pre">_knit_truecolor()</span></code></a></li>
@@ -13015,6 +13033,7 @@ Fatal when the source is not a readable file (piped/eval'd script), and when nei
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._KNIT_BRAND_FALLBACK"><code class="docutils literal notranslate"><span class="pre">_KNIT_BRAND_FALLBACK</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._KNIT_BRAND_TRUECOLOR"><code class="docutils literal notranslate"><span class="pre">_KNIT_BRAND_TRUECOLOR</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._KNIT_COLORS"><code class="docutils literal notranslate"><span class="pre">_KNIT_COLORS</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._KNIT_DB_SILENT"><code class="docutils literal notranslate"><span class="pre">_KNIT_DB_SILENT</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._KNIT_IS_BOOTSTRAPPING"><code class="docutils literal notranslate"><span class="pre">_KNIT_IS_BOOTSTRAPPING</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._KNIT_ON_FATAL"><code class="docutils literal notranslate"><span class="pre">_KNIT_ON_FATAL</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#c._KNIT_SCRIPT_ARGV"><code class="docutils literal notranslate"><span class="pre">_KNIT_SCRIPT_ARGV</span></code></a></li>

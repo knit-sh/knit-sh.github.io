@@ -609,6 +609,15 @@ written against these variables still runs correctly with no launcher at all.</p
 <p>You rarely need to guard <code class="docutils literal notranslate"><span class="pre">knit_output</span></code> with a rank check: knit already records
 only from rank 0 (see <em>Register an MPI app</em>). These variables are for the app’s
 <em>own</em> logic — deciding which slice of the problem each rank computes.</p>
+<p><strong>A non-primary rank never reads the database.</strong> Everything a rank needs arrives
+through its environment and its argument vector — never from a database
+lookup. At scale knit keeps every rank but rank 0 completely off the shared
+<code class="docutils literal notranslate"><span class="pre">.knit/knit.db</span></code>: a run with tens of thousands of ranks would otherwise storm
+the parallel file system with metadata traffic against one shared file (and race
+on it). So if your app needs a value on every rank, pass it in — export it from
+a setup (<code class="docutils literal notranslate"><span class="pre">knit_setup_env_set</span></code>), or declare it as an app parameter — rather
+than reading it from the database on a rank other than 0, where the read is
+silently skipped.</p>
 </section>
 <section id="launch-an-app-from-a-job">
 <span id="stitch-launch-an-app-from-a-job"></span><h2>Launch an app from a job<a class="headerlink" href="#launch-an-app-from-a-job" title="Link to this heading">#</a></h2>

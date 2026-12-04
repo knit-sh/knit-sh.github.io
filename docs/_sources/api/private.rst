@@ -1146,6 +1146,9 @@ Functions
 .. doxygenfunction:: _knit_brand_color
    :project: knit
 
+.. doxygenfunction:: _knit_process_is_db_silent
+   :project: knit
+
 .. doxygenfunction:: _knit_stdout_is_terminal
    :project: knit
 
@@ -1165,6 +1168,9 @@ Variables
    :project: knit
 
 .. doxygenvariable:: _KNIT_COLORS
+   :project: knit
+
+.. doxygenvariable:: _KNIT_DB_SILENT
    :project: knit
 
 .. doxygenvariable:: _KNIT_IS_BOOTSTRAPPING
