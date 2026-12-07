@@ -1319,12 +1319,15 @@ average.</p>
 <span class="go">trials:     40/40</span>
 <span class="go">seed:       1</span>
 <span class="go">best:       78.4</span>
+<span class="go">config:     train.activation=gelu, train.base_channels=64, train.batch_size=128, train.dropout=0.1, train.kernel_size=3, train.lr=0.0123, train.num_blocks=4, train.residual=true</span>
 <span class="go">opt-id:     tune</span>
 <span class="go">command:    submit --setup cnnenv -- train --data cifar --num-blocks @domain ...</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">ax</span> <span class="pre">show</span></code> stops at the campaign’s best <em>score</em>. To see which architectures ran
-and how they compare, the experiment ships an <code class="docutils literal notranslate"><span class="pre">inspect</span></code> command, to answer the common
+<p>The <code class="docutils literal notranslate"><span class="pre">config:</span></code> line reports the winning configuration — the axis values that
+produced the best score — so the campaign’s best architecture is readable
+straight from the summary. To see which architectures ran and how they <em>compare</em>,
+not just the winner, the experiment ships an <code class="docutils literal notranslate"><span class="pre">inspect</span></code> command, to answer the common
 “rank the runs” question. It uses a <code class="docutils literal notranslate"><span class="pre">knit</span> <span class="pre">query</span> <span class="pre">graph</span></code> Cypher query to rank one
 group’s runs — a sweep group like <code class="docutils literal notranslate"><span class="pre">grid</span></code> or a campaign name like <code class="docutils literal notranslate"><span class="pre">tune</span></code> —
 by validation accuracy, each with its parameters:</p>
