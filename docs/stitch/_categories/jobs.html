@@ -1550,7 +1550,7 @@ combination (an <code class="docutils literal notranslate"><span class="pre">arg
 </section>
 <section id="recover-jobs-stuck-at-running">
 <span id="stitch-recover-stuck-jobs"></span><h2>Recover jobs stuck at running<a class="headerlink" href="#recover-jobs-stuck-at-running" title="Link to this heading">#</a></h2>
-<p><em>Correct jobs that a hard SIGKILL left stuck at running/submitting to their true terminal state, then retry them.</em></p>
+<p><em>Correct jobs that a hard SIGKILL or a flushed queue left stuck at running/submitting/submitted to their true terminal state, then retry them.</em></p>
 <p><strong>APIs:</strong> <code class="docutils literal notranslate"><span class="pre">job:reconcile</span></code>, <code class="docutils literal notranslate"><span class="pre">submit:drain</span></code></p>
 <p>When a compute node crashes, runs out of memory, or a drainer process is
 hard-killed, the scheduler terminates the job with <code class="docutils literal notranslate"><span class="pre">SIGKILL</span></code>. The knit
@@ -1558,18 +1558,26 @@ compute-side kill trap has no chance to run, so the job’s database row stays
 <code class="docutils literal notranslate"><span class="pre">running</span></code> indefinitely. <code class="docutils literal notranslate"><span class="pre">job</span> <span class="pre">reset</span></code> and <code class="docutils literal notranslate"><span class="pre">submit</span> <span class="pre">drain</span> <span class="pre">--retry</span></code> will not
 touch it, because both require a terminal state (<code class="docutils literal notranslate"><span class="pre">killed</span></code> / <code class="docutils literal notranslate"><span class="pre">failed</span></code>) before
 they re-queue a row.</p>
-<p><code class="docutils literal notranslate"><span class="pre">job</span> <span class="pre">reconcile</span></code> bridges the gap. It walks every <code class="docutils literal notranslate"><span class="pre">running</span></code> or <code class="docutils literal notranslate"><span class="pre">submitting</span></code>
-row in the database, reads the per-job <code class="docutils literal notranslate"><span class="pre">.job.id</span></code> file that the scheduler
-assigned at dispatch time, and asks the scheduler for the job’s true fate. The
-verdict drives a state correction:</p>
+<p>A second way a row strands is at <code class="docutils literal notranslate"><span class="pre">submitted</span></code>: the scheduler accepted the job
+into its queue but then flushed it without ever running it — the machine
+enters maintenance and the queue is drained, or an admin <code class="docutils literal notranslate"><span class="pre">qdel</span></code>/<code class="docutils literal notranslate"><span class="pre">scancel</span></code>s
+the pending jobs. The job never ran, never failed, and no kill trap fired, so
+the row sits at <code class="docutils literal notranslate"><span class="pre">submitted</span></code> forever.</p>
+<p><code class="docutils literal notranslate"><span class="pre">job</span> <span class="pre">reconcile</span></code> bridges both gaps. It walks every <code class="docutils literal notranslate"><span class="pre">running</span></code>, <code class="docutils literal notranslate"><span class="pre">submitting</span></code>,
+or <code class="docutils literal notranslate"><span class="pre">submitted</span></code> row in the database, reads the per-job <code class="docutils literal notranslate"><span class="pre">.job.id</span></code> file that the
+scheduler assigned at dispatch time, and asks the scheduler for the job’s true
+fate. The verdict drives a state correction:</p>
 <ul class="simple">
-<li><p><strong>running</strong> — the job is genuinely alive; the row is left unchanged.</p></li>
+<li><p><strong>running</strong> — the job is genuinely alive (a queued or pending job counts as
+alive too, so a <code class="docutils literal notranslate"><span class="pre">submitted</span></code> job still waiting in the queue is left here);
+the row is left unchanged.</p></li>
 <li><p><strong>completed</strong> / <strong>failed</strong> / <strong>killed</strong> — the row is updated to match.</p></li>
 <li><p><strong>unknown</strong> (no scheduler record) — the row is moved to <code class="docutils literal notranslate"><span class="pre">killed</span></code> (a job
-the scheduler cannot confirm active is not a success).</p></li>
+the scheduler cannot confirm active is not a success). This is what clears a
+<code class="docutils literal notranslate"><span class="pre">submitted</span></code> job the scheduler flushed from its queue.</p></li>
 </ul>
-<p>The write is conditional (<code class="docutils literal notranslate"><span class="pre">WHERE</span> <span class="pre">state</span> <span class="pre">IN</span> <span class="pre">('running','submitting')</span></code>), so a
-kill trap that fires concurrently always wins a close race.</p>
+<p>The write is conditional (<code class="docutils literal notranslate"><span class="pre">WHERE</span> <span class="pre">state</span> <span class="pre">IN</span> <span class="pre">('running','submitting','submitted')</span></code>),
+so a kill trap that fires concurrently always wins a close race.</p>
 <p>Run it by group to scope it to a single sweep, or without a selector to walk
 the entire database:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>./exp.sh<span class="w"> </span>job<span class="w"> </span>reconcile<span class="w"> </span>--group<span class="w"> </span>sweep

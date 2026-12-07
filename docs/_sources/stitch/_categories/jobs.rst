@@ -195,7 +195,7 @@ Prepare many jobs from a plan
 Recover jobs stuck at running
 -----------------------------
 
-*Correct jobs that a hard SIGKILL left stuck at running/submitting to their true terminal state, then retry them.*
+*Correct jobs that a hard SIGKILL or a flushed queue left stuck at running/submitting/submitted to their true terminal state, then retry them.*
 
 **APIs:** ``job:reconcile``, ``submit:drain``
 

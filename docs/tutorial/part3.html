@@ -1132,7 +1132,9 @@ untouched, but those stranded jobs would never run again on their own.</p>
 is:</p>
 <ol class="arabic simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">job</span> <span class="pre">reconcile</span></code> asks the scheduler the true fate of every <code class="docutils literal notranslate"><span class="pre">running</span></code> /
-<code class="docutils literal notranslate"><span class="pre">submitting</span></code> job in the group and corrects the stranded rows to <code class="docutils literal notranslate"><span class="pre">killed</span></code>.</p></li>
+<code class="docutils literal notranslate"><span class="pre">submitting</span></code> / <code class="docutils literal notranslate"><span class="pre">submitted</span></code> job in the group and corrects the stranded rows
+to <code class="docutils literal notranslate"><span class="pre">killed</span></code> (this catches both a job hard-killed mid-run and one the
+scheduler flushed from its queue before it ever started).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">job</span> <span class="pre">reset</span></code> moves those <code class="docutils literal notranslate"><span class="pre">killed</span></code> jobs back to <code class="docutils literal notranslate"><span class="pre">prepared</span></code>, so they are
 eligible to run again.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">submit</span> <span class="pre">drain</span></code> drains the whole <code class="docutils literal notranslate"><span class="pre">prepared</span></code> set — the recovered jobs plus
